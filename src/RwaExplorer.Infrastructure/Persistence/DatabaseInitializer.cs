@@ -6,44 +6,52 @@ using Microsoft.Extensions.Logging;
 
 namespace RwaExplorer.Infrastructure.Persistence;
 
+/// <param name="SeedCopied">The shipped pre-filled database was copied because no database existed.</param>
+/// <param name="BackupPath">Backup taken before migrating (or before replacing a legacy database), if any.</param>
+/// <param name="AppliedMigrations">Migrations applied by this initialization.</param>
+public sealed record DatabaseInitResult(bool SeedCopied, string? BackupPath, IReadOnlyList<string> AppliedMigrations);
+
+/// <summary>
+/// Prepares the SQLite database at startup:
+/// <list type="number">
+/// <item>no database file yet and a seed exists → copy the seed (the seed itself is never written to);</item>
+/// <item>pending EF Core migrations → back up with <c>VACUUM INTO</c>, then migrate (data is kept);</item>
+/// <item>legacy database created before migrations existed (no history table) → back up, then recreate;</item>
+/// <item>enable WAL mode.</item>
+/// </list>
+/// </summary>
 public static class DatabaseInitializer
 {
-    /// <summary>
-    /// Bump whenever the EF model changes. During development there are no migrations: on a version mismatch
-    /// the database is <b>backed up</b> next to itself, then dropped and recreated, and the sync jobs refill it.
-    /// (Before the production deployment this is replaced by EF Core migrations — plan T4.0.)
-    /// </summary>
-    public const int SchemaVersion = 2;
+    public const string DefaultSeedPath = "seed/rwaexplorer.seed.db";
 
-    /// <summary>Creates the SQLite file (and its folder) if needed, the schema, and enables WAL mode.</summary>
-    /// <returns>Path of the backup taken before a recreation, or null when none was needed.</returns>
-    public static async Task<string?> InitializeAsync(AppDbContext db, ILogger? logger = null, CancellationToken ct = default)
+    public static async Task<DatabaseInitResult> InitializeAsync(
+        AppDbContext db, string? seedPath = null, ILogger? logger = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(db);
 
         var databaseFile = DatabaseFile(db.Database.GetConnectionString());
-        if (databaseFile is not null)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(databaseFile)!);
-        }
+        var seedCopied = databaseFile is not null && CopySeedIfMissing(databaseFile, seedPath, logger);
 
         var connection = db.Database.GetDbConnection();
         string? backup = null;
-        bool recreate;
+        bool legacy;
         await db.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
         try
         {
-            var version = Convert.ToInt32(await ScalarAsync(connection, "PRAGMA user_version;", ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
-            var tables = Convert.ToInt32(await ScalarAsync(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'table';", ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
-            recreate = tables > 0 && version != SchemaVersion;
+            var tables = await CountAsync(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';", ct).ConfigureAwait(false);
+            var hasHistory = await CountAsync(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsHistory';", ct).ConfigureAwait(false) > 0;
+            legacy = tables > 0 && !hasHistory;
+            var pending = legacy
+                ? new List<string>()
+                : (await db.Database.GetPendingMigrationsAsync(ct).ConfigureAwait(false)).ToList();
 
-            if (recreate && databaseFile is not null)
+            if (databaseFile is not null && tables > 0 && (legacy || pending.Count > 0))
             {
                 // VACUUM INTO writes a complete, consistent copy (including pages still in the WAL file).
-                backup = BackupPath(databaseFile, version);
-                await ScalarAsync(connection, $"VACUUM INTO '{backup.Replace("'", "''", StringComparison.Ordinal)}';", ct).ConfigureAwait(false);
-                logger?.LogWarning("Database schema version {Old} != {New}: backed up to {Backup}, recreating the database.",
-                    version, SchemaVersion, backup);
+                backup = BackupPath(databaseFile, legacy ? "legacy" : "pre-" + pending[0]);
+                await ExecuteAsync(connection, $"VACUUM INTO '{backup.Replace("'", "''", StringComparison.Ordinal)}';", ct).ConfigureAwait(false);
+                logger?.LogWarning("Database backed up to {Backup} before {Action}.", backup,
+                    legacy ? "replacing a pre-migrations database" : $"applying {pending.Count} migration(s)");
             }
         }
         finally
@@ -51,32 +59,38 @@ public static class DatabaseInitializer
             await db.Database.CloseConnectionAsync().ConfigureAwait(false);
         }
 
-        if (recreate)
+        if (legacy)
         {
+            // Created by EnsureCreated before migrations existed: cannot be migrated in place.
             // The file must not be held open (Windows refuses to delete it): release pooled connections first.
             SqliteConnection.ClearAllPools();
             await db.Database.EnsureDeletedAsync(ct).ConfigureAwait(false);
         }
 
+        var before = (await db.Database.GetAppliedMigrationsAsync(ct).ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
+        await db.Database.MigrateAsync(ct).ConfigureAwait(false);
+        var applied = (await db.Database.GetAppliedMigrationsAsync(ct).ConfigureAwait(false)).Where(m => !before.Contains(m)).ToList();
+        if (applied.Count > 0)
+        {
+            logger?.LogInformation("Applied migrations: {Migrations}", string.Join(", ", applied));
+        }
+
         await db.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
         try
         {
-            await db.Database.EnsureCreatedAsync(ct).ConfigureAwait(false);
-            await ScalarAsync(connection, $"PRAGMA user_version = {SchemaVersion};", ct).ConfigureAwait(false);
-
             // WAL: readers (web pages) never block the single writer (sync jobs), and vice versa.
-            await ScalarAsync(connection, "PRAGMA journal_mode=WAL;", ct).ConfigureAwait(false);
+            await ExecuteAsync(connection, "PRAGMA journal_mode=WAL;", ct).ConfigureAwait(false);
         }
         finally
         {
             await db.Database.CloseConnectionAsync().ConfigureAwait(false);
         }
 
-        return backup;
+        return new DatabaseInitResult(seedCopied, backup, applied);
     }
 
     /// <summary>Full path of the SQLite file, or null for an in-memory database.</summary>
-    private static string? DatabaseFile(string? connectionString)
+    public static string? DatabaseFile(string? connectionString)
     {
         if (connectionString is null)
         {
@@ -87,16 +101,41 @@ public static class DatabaseInitializer
         return string.IsNullOrEmpty(dataSource) || dataSource == ":memory:" ? null : Path.GetFullPath(dataSource);
     }
 
-    /// <summary>e.g. data/rwaexplorer.v1-20261204T081500Z.bak.db</summary>
-    private static string BackupPath(string databaseFile, int oldVersion)
+    private static bool CopySeedIfMissing(string databaseFile, string? seedPath, ILogger? logger)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(databaseFile)!);
+        if (File.Exists(databaseFile) || string.IsNullOrWhiteSpace(seedPath))
+        {
+            return false;
+        }
+
+        var seed = Path.GetFullPath(seedPath);
+        if (!File.Exists(seed))
+        {
+            return false;
+        }
+
+        // Stale WAL side files from a deleted database would corrupt the copied one.
+        File.Delete(databaseFile + "-wal");
+        File.Delete(databaseFile + "-shm");
+        File.Copy(seed, databaseFile);
+        logger?.LogInformation("No database found: copied the shipped pre-filled database from {Seed}.", seed);
+        return true;
+    }
+
+    /// <summary>e.g. data/rwaexplorer.pre-20261203175623_InitialCreate-20261204T081500Z.bak.db</summary>
+    private static string BackupPath(string databaseFile, string label)
     {
         var directory = Path.GetDirectoryName(databaseFile)!;
         var name = Path.GetFileNameWithoutExtension(databaseFile);
         var stamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
-        return Path.Combine(directory, $"{name}.v{oldVersion}-{stamp}.bak.db");
+        return Path.Combine(directory, $"{name}.{label}-{stamp}.bak.db");
     }
 
-    private static async Task<object?> ScalarAsync(DbConnection connection, string sql, CancellationToken ct)
+    private static async Task<int> CountAsync(DbConnection connection, string sql, CancellationToken ct) =>
+        Convert.ToInt32(await ExecuteAsync(connection, sql, ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
+
+    private static async Task<object?> ExecuteAsync(DbConnection connection, string sql, CancellationToken ct)
     {
         await using var command = connection.CreateCommand();
 #pragma warning disable CA2100 // Internal SQL only (PRAGMA / VACUUM INTO cannot be parameterized).

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using RwaExplorer.Core.Domain;
@@ -5,15 +6,17 @@ using RwaExplorer.Infrastructure.Persistence;
 
 namespace RwaExplorer.Tests.Persistence;
 
-/// <summary>Uses a real SQLite file: the recreation path (backup, delete, create) only exists for files.</summary>
+/// <summary>Real SQLite files: seed copy, backups and migrations only exist for file databases.</summary>
 public sealed class DatabaseInitializerTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "rwaexplorer-tests", Guid.NewGuid().ToString("N"));
 
-    private string DatabasePath => Path.Combine(_directory, "rwaexplorer.db");
+    private string DatabasePath => Path.Combine(_directory, "data", "rwaexplorer.db");
 
-    private AppDbContext NewContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={DatabasePath}").Options);
+    private string SeedPath => Path.Combine(_directory, "seed", "rwaexplorer.seed.db");
+
+    private AppDbContext NewContext(string? path = null) =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path ?? DatabasePath}").Options);
 
     public void Dispose()
     {
@@ -25,19 +28,21 @@ public sealed class DatabaseInitializerTests : IDisposable
     }
 
     [Fact]
-    public async Task Creates_the_folder_and_the_database_without_any_backup()
+    public async Task Creates_the_database_with_all_migrations_and_no_backup()
     {
         await using var db = NewContext();
 
-        var backup = await DatabaseInitializer.InitializeAsync(db);
+        var result = await DatabaseInitializer.InitializeAsync(db);
 
-        Assert.Null(backup);
+        Assert.False(result.SeedCopied);
+        Assert.Null(result.BackupPath);
+        Assert.NotEmpty(result.AppliedMigrations);
         Assert.True(File.Exists(DatabasePath));
-        Assert.Equal(0, await db.Tokens.CountAsync());
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
     }
 
     [Fact]
-    public async Task Restarting_with_the_same_schema_keeps_the_data()
+    public async Task Restarting_keeps_the_data_and_applies_nothing()
     {
         await using (var db = NewContext())
         {
@@ -48,38 +53,98 @@ public sealed class DatabaseInitializerTests : IDisposable
 
         await using (var db = NewContext())
         {
-            Assert.Null(await DatabaseInitializer.InitializeAsync(db));
+            var result = await DatabaseInitializer.InitializeAsync(db);
+            Assert.Empty(result.AppliedMigrations);
+            Assert.Null(result.BackupPath);
             Assert.Equal(1, await db.Issuers.CountAsync());
         }
     }
 
     [Fact]
-    public async Task A_schema_change_backs_up_the_old_database_before_recreating_it()
+    public async Task Copies_the_seed_when_no_database_exists_and_never_modifies_it()
     {
+        await CreateSeedAsync();
+        var seedHash = Hash(SeedPath);
+
         await using (var db = NewContext())
         {
-            await DatabaseInitializer.InitializeAsync(db);
-            db.Issuers.Add(new Issuer { Id = "xstocks-ecosystem", Name = "xStocks" });
+            var result = await DatabaseInitializer.InitializeAsync(db, SeedPath);
+            Assert.True(result.SeedCopied);
+            Assert.Equal("xStocks", (await db.Issuers.SingleAsync()).Name);
+
+            // The app writes to its own copy only.
+            db.Issuers.Add(new Issuer { Id = "ondo-tokenized-assets", Name = "Ondo" });
             await db.SaveChangesAsync();
-            await db.Database.ExecuteSqlRawAsync("PRAGMA user_version = 1;"); // simulate an older schema
+        }
+
+        SqliteConnection.ClearAllPools();
+        Assert.Equal(seedHash, Hash(SeedPath));
+    }
+
+    [Fact]
+    public async Task Does_not_copy_the_seed_over_an_existing_database()
+    {
+        await CreateSeedAsync();
+        await using (var db = NewContext())
+        {
+            await DatabaseInitializer.InitializeAsync(db); // empty database, no seed
         }
 
         await using (var db = NewContext())
         {
-            var backup = await DatabaseInitializer.InitializeAsync(db);
-
-            // New database: current schema, empty.
+            var result = await DatabaseInitializer.InitializeAsync(db, SeedPath);
+            Assert.False(result.SeedCopied);
             Assert.Equal(0, await db.Issuers.CountAsync());
-
-            // Backup: complete copy of the old data, named after the old version.
-            Assert.NotNull(backup);
-            Assert.True(File.Exists(backup));
-            Assert.Contains(".v1-", Path.GetFileName(backup), StringComparison.Ordinal);
-            await using var old = new SqliteConnection($"Data Source={backup};Mode=ReadOnly");
-            await old.OpenAsync();
-            await using var command = old.CreateCommand();
-            command.CommandText = "SELECT Name FROM Issuers";
-            Assert.Equal("xStocks", await command.ExecuteScalarAsync());
         }
     }
+
+    [Fact]
+    public async Task Missing_seed_file_is_not_an_error()
+    {
+        await using var db = NewContext();
+
+        var result = await DatabaseInitializer.InitializeAsync(db, Path.Combine(_directory, "nope.db"));
+
+        Assert.False(result.SeedCopied);
+    }
+
+    // TODO (second migration): "N-1 → N keeps the data and takes a backup first" — needs a real older migration.
+
+    [Fact]
+    public async Task A_legacy_database_without_migration_history_is_backed_up_then_recreated()
+    {
+        // Database created by EnsureCreated (before migrations existed), with data.
+        await using (var db = NewContext())
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(DatabasePath)!);
+            await db.Database.EnsureCreatedAsync();
+            db.Issuers.Add(new Issuer { Id = "xstocks-ecosystem", Name = "xStocks" });
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = NewContext())
+        {
+            var result = await DatabaseInitializer.InitializeAsync(db);
+
+            Assert.NotNull(result.BackupPath);
+            Assert.Contains(".legacy-", Path.GetFileName(result.BackupPath), StringComparison.Ordinal);
+            Assert.NotEmpty(result.AppliedMigrations);
+            Assert.Equal(0, await db.Issuers.CountAsync());
+
+            await using var old = NewContext(result.BackupPath);
+            Assert.Equal("xStocks", (await old.Issuers.SingleAsync()).Name);
+        }
+    }
+
+    private async Task CreateSeedAsync()
+    {
+        await using var seed = NewContext(SeedPath);
+        await DatabaseInitializer.InitializeAsync(seed);
+        seed.Issuers.Add(new Issuer { Id = "xstocks-ecosystem", Name = "xStocks" });
+        await seed.SaveChangesAsync();
+        await seed.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=DELETE;");
+        SqliteConnection.ClearAllPools();
+    }
+
+    private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
 }

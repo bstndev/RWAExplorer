@@ -99,8 +99,43 @@ internal sealed class FakeCoinGeckoClient : ICoinGeckoClient
     public Task<IReadOnlyList<CoinMarketDto>> GetCoinMarketsAsync(IReadOnlyCollection<string> coinIds, CancellationToken ct = default) =>
         Count("coins", (IReadOnlyList<CoinMarketDto>)_coins.Where(c => coinIds.Contains(c.Id)).ToList());
 
-    public Task<MarketChartDto?> GetCoinMarketChartAsync(string coinId, int days, CancellationToken ct = default) =>
-        Task.FromResult<MarketChartDto?>(null);
+    /// <summary>Price/market cap history served per coin (null → unknown coin).</summary>
+    public Func<string, int, MarketChartDto?> Charts { get; set; } = (_, _) => null;
+
+    public HashSet<string> FailingCharts { get; } = [];
+
+    public List<(string CoinId, int Days)> ChartCalls { get; } = [];
+
+    public Task<MarketChartDto?> GetCoinMarketChartAsync(string coinId, int days, CancellationToken ct = default)
+    {
+        ChartCalls.Add((coinId, days));
+        if (FailingCharts.Contains(coinId))
+        {
+            throw new CoinGeckoException($"chart down {coinId}");
+        }
+
+        return Task.FromResult(Charts(coinId, days));
+    }
+
+    /// <summary>Hourly chart over <paramref name="days"/> days up to <paramref name="nowUtc"/>, constant price and market cap.</summary>
+    public static MarketChartDto HourlyChart(DateTime nowUtc, int days, double price, double marketCap, Func<DateTime, bool>? skip = null)
+    {
+        var prices = new List<double[]>();
+        var caps = new List<double[]>();
+        for (var at = nowUtc.AddDays(-days); at <= nowUtc; at = at.AddHours(1))
+        {
+            if (skip?.Invoke(at) == true)
+            {
+                continue;
+            }
+
+            var ms = new DateTimeOffset(at, TimeSpan.Zero).ToUnixTimeMilliseconds();
+            prices.Add([ms, price]);
+            caps.Add([ms, marketCap]);
+        }
+
+        return new MarketChartDto(prices, caps, null);
+    }
 
     public Task<IReadOnlyList<OnchainTokenDto>> GetSolanaTokensAsync(IReadOnlyCollection<string> mints, CancellationToken ct = default)
     {

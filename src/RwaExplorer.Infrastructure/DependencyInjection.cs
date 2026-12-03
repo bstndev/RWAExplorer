@@ -66,6 +66,7 @@ public static class DependencyInjection
         services.AddOptions<SyncOptions>().Bind(configuration.GetSection(SyncOptions.SectionName));
         services.AddScoped<ISyncJob, CatalogSyncJob>();
         services.AddScoped<ISyncJob, MarketSyncJob>();
+        services.AddScoped<ISyncJob, HistorySyncJob>();
         services.AddSingleton<SyncRunner>();
         services.AddHostedService<SyncHostedService>();
 

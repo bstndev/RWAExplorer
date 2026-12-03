@@ -23,8 +23,8 @@ public sealed class SyncRunner(
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    /// <summary>Scheduler order: the catalog feeds the market job.</summary>
-    public static IReadOnlyList<string> JobOrder { get; } = [CatalogSyncJob.JobName, MarketSyncJob.JobName];
+    /// <summary>Scheduler order: the catalog feeds the market job, whose snapshots feed the history job.</summary>
+    public static IReadOnlyList<string> JobOrder { get; } = [CatalogSyncJob.JobName, MarketSyncJob.JobName, HistorySyncJob.JobName];
 
     public Task<SyncRunOutcome> RunIfDueAsync(string jobName, CancellationToken ct) => RunAsync(jobName, force: false, ct);
 

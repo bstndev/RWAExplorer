@@ -8,4 +8,17 @@
     <ProjectReference Include="..\RwaExplorer.Infrastructure\RwaExplorer.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Design-time only (dotnet ef migrations add …), not shipped. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Pre-filled database shipped with the app (added to Git once, before submission). -->
+    <None Include="seed\*.db" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

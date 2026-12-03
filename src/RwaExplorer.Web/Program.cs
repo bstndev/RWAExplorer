@@ -8,6 +8,7 @@ using RwaExplorer.Infrastructure;
 using RwaExplorer.Infrastructure.CoinGecko;
 using RwaExplorer.Infrastructure.Persistence;
 using RwaExplorer.Infrastructure.Sync;
+using RwaExplorer.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,9 +29,17 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 
 var app = builder.Build();
 
+// Database: copy the shipped pre-filled database if none exists, back up, apply migrations.
+var seedPath = app.Configuration["Database:SeedPath"] ?? DatabaseInitializer.DefaultSeedPath;
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    await DatabaseInitializer.InitializeAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), app.Logger);
+    await DatabaseInitializer.InitializeAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), seedPath, app.Logger);
+}
+
+// Command-line mode (sync / seed export): run and exit without starting the web server.
+if (Cli.IsCommand(args))
+{
+    return await Cli.RunAsync(app.Services, args, seedPath);
 }
 
 var coinGecko = app.Services.GetRequiredService<IOptions<CoinGeckoOptions>>().Value;
@@ -124,6 +133,7 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 await app.RunAsync();
+return 0;
 
 /// <summary>Exposed for integration tests (WebApplicationFactory).</summary>
 public partial class Program;

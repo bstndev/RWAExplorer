@@ -5,8 +5,12 @@ public sealed class SyncOptions
 {
     public const string SectionName = "Sync";
 
-    /// <summary>Runs the scheduler. Disabled in Development: use POST /admin/sync/{job} instead.</summary>
-    public bool Enabled { get; set; } = true;
+    /// <summary>
+    /// Runs the periodic scheduler. Off by default (development and published app run on the shipped database);
+    /// the production server turns it on with Sync__Enabled=true. Jobs can always be run with the
+    /// `sync` command line or POST /admin/sync/{job}.
+    /// </summary>
+    public bool Enabled { get; set; }
 
     public int CatalogIntervalHours { get; set; } = 24;
 
