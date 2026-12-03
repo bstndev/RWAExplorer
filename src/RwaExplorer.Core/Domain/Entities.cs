@@ -94,6 +94,20 @@ public sealed class DailyMetric
     public double Value { get; set; }
 }
 
+/// <summary>Persisted state of a background sync job: lets the scheduler know whether a job is due,
+/// so restarting the app never triggers extra API calls.</summary>
+public sealed class SyncState
+{
+    public required string JobName { get; set; }
+    public DateTime? LastStartedAtUtc { get; set; }
+    public DateTime? LastSucceededAtUtc { get; set; }
+    public DateTime? LastFailedAtUtc { get; set; }
+    public long LastDurationMs { get; set; }
+    public int LastApiCalls { get; set; }
+    public int LastItemCount { get; set; }
+    public string? LastMessage { get; set; }
+}
+
 /// <summary>Frozen daily "Solana RWA Pulse" report (permalink content).</summary>
 public sealed class PulseReport
 {

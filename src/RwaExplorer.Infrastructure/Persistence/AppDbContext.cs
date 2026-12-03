@@ -17,6 +17,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<TokenDepth> TokenDepths => Set<TokenDepth>();
     public DbSet<DailyMetric> DailyMetrics => Set<DailyMetric>();
     public DbSet<PulseReport> PulseReports => Set<PulseReport>();
+    public DbSet<SyncState> SyncStates => Set<SyncState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -73,5 +74,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         });
 
         modelBuilder.Entity<PulseReport>(e => e.HasKey(x => x.Date));
+
+        modelBuilder.Entity<SyncState>(e =>
+        {
+            e.HasKey(x => x.JobName);
+            e.Property(x => x.JobName).HasMaxLength(64);
+            e.Property(x => x.LastMessage).HasMaxLength(2000);
+        });
     }
 }

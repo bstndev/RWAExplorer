@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using RwaExplorer.Infrastructure.CoinGecko;
 using RwaExplorer.Infrastructure.Persistence;
+using RwaExplorer.Infrastructure.Sync;
 
 namespace RwaExplorer.Infrastructure;
 
@@ -39,7 +40,9 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(CoinGeckoOptions.SectionName))
             .ValidateOnStart();
 
+        services.AddSingleton(TimeProvider.System);
         services.AddSingleton<CoinGeckoRateLimiter>();
+        services.AddSingleton<CoinGeckoCallCounter>();
         services.AddTransient<RateLimitingHandler>();
 
         var timeoutSeconds = configuration.GetValue<int?>($"{CoinGeckoOptions.SectionName}:{nameof(CoinGeckoOptions.TimeoutSeconds)}") ?? 30;
@@ -58,6 +61,13 @@ public static class DependencyInjection
 
         var connectionString = configuration.GetConnectionString("Default") ?? "Data Source=data/rwaexplorer.db";
         services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
+
+        // Background sync (T3)
+        services.AddOptions<SyncOptions>().Bind(configuration.GetSection(SyncOptions.SectionName));
+        services.AddScoped<ISyncJob, CatalogSyncJob>();
+        services.AddScoped<ISyncJob, MarketSyncJob>();
+        services.AddSingleton<SyncRunner>();
+        services.AddHostedService<SyncHostedService>();
 
         return services;
     }

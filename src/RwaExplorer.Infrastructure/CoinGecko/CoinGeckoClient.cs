@@ -16,6 +16,9 @@ public interface ICoinGeckoClient
     Task<IReadOnlyList<RwaIssuerDto>> GetRwaIssuersAsync(CancellationToken ct = default);
     Task<IReadOnlyList<RwaListItemDto>> GetRwaListAsync(CancellationToken ct = default);
     Task<IReadOnlyList<RwaMarketDto>> GetRwaMarketsAsync(int page, int perPage = 250, CancellationToken ct = default);
+
+    /// <summary>Aggregated tokenized market data for specific RWA ids (max 250).</summary>
+    Task<IReadOnlyList<RwaMarketDto>> GetRwaMarketsByIdsAsync(IReadOnlyCollection<string> rwaIds, CancellationToken ct = default);
     Task<RwaDetailDto?> GetRwaAsync(string rwaId, CancellationToken ct = default);
 
     /// <summary>Analyst+ only.</summary>
@@ -76,6 +79,19 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
         ArgumentOutOfRangeException.ThrowIfGreaterThan(perPage, 250);
         return await GetAsync<List<RwaMarketDto>>(
             Invariant($"rwas/markets?per_page={perPage}&page={page}"), ct).ConfigureAwait(false) ?? [];
+    }
+
+    public async Task<IReadOnlyList<RwaMarketDto>> GetRwaMarketsByIdsAsync(IReadOnlyCollection<string> rwaIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(rwaIds);
+        if (rwaIds.Count == 0)
+        {
+            return [];
+        }
+
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(rwaIds.Count, 250, nameof(rwaIds));
+        return await GetAsync<List<RwaMarketDto>>(
+            $"rwas/markets?per_page=250&ids={string.Join(',', rwaIds.Select(Escape))}", ct).ConfigureAwait(false) ?? [];
     }
 
     public Task<RwaDetailDto?> GetRwaAsync(string rwaId, CancellationToken ct = default) =>

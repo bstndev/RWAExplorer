@@ -29,12 +29,22 @@ public sealed class CoinGeckoRateLimiter : IDisposable
     public void Dispose() => _limiter.Dispose();
 }
 
+/// <summary>Counts real HTTP calls sent to CoinGecko (each retry attempt counts), for the sync journal.</summary>
+public sealed class CoinGeckoCallCounter
+{
+    private long _total;
+
+    public long Total => Interlocked.Read(ref _total);
+
+    public void Increment() => Interlocked.Increment(ref _total);
+}
+
 /// <summary>
-/// Applies <see cref="CoinGeckoRateLimiter"/> to every request. Registered inside the resilience
+/// Applies <see cref="CoinGeckoRateLimiter"/> to every request and counts it. Registered inside the resilience
 /// handler, so each retry attempt is throttled too. Handler instances are recycled by
 /// IHttpClientFactory; the limiter itself is a singleton, so the budget survives recycling.
 /// </summary>
-public sealed class RateLimitingHandler(CoinGeckoRateLimiter limiter) : DelegatingHandler
+public sealed class RateLimitingHandler(CoinGeckoRateLimiter limiter, CoinGeckoCallCounter counter) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -44,6 +54,7 @@ public sealed class RateLimitingHandler(CoinGeckoRateLimiter limiter) : Delegati
             throw new CoinGeckoException("Client-side CoinGecko rate limit queue is full.");
         }
 
+        counter.Increment();
         return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
 }

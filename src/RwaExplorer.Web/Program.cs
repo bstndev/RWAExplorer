@@ -1,9 +1,13 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using RwaExplorer.Infrastructure;
 using RwaExplorer.Infrastructure.CoinGecko;
 using RwaExplorer.Infrastructure.Persistence;
+using RwaExplorer.Infrastructure.Sync;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.ApplyCoinGeckoEnvironmentAliases();
 
 builder.Services.AddControllersWithViews();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddRwaExplorerInfrastructure(builder.Configuration);
 
 // Behind Nginx in production: trust X-Forwarded-For / X-Forwarded-Proto.
@@ -25,7 +30,7 @@ var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    await DatabaseInitializer.InitializeAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    await DatabaseInitializer.InitializeAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), app.Logger);
 }
 
 var coinGecko = app.Services.GetRequiredService<IOptions<CoinGeckoOptions>>().Value;
@@ -78,9 +83,39 @@ app.MapGet("/health", async (AppDbContext db, ICoinGeckoClient client, bool? api
         apiKeyConfigured = !string.IsNullOrWhiteSpace(coinGecko.ApiKey),
         database,
         tokens = database ? await db.Tokens.CountAsync(ct) : (int?)null,
+        snapshots = database ? await db.TokenSnapshots.CountAsync(ct) : (int?)null,
+        sync = database
+            ? await db.SyncStates.AsNoTracking().OrderBy(s => s.JobName).ToListAsync(ct)
+            : null,
         coinGeckoReachable,
         utc = DateTime.UtcNow,
     });
+});
+
+// Manual sync trigger (dev / ops). Disabled unless Admin:Token is configured; token sent in X-Admin-Token.
+// The job runs on the application lifetime token, so closing the HTTP client does not abort it halfway.
+app.MapPost("/admin/sync/{job}", async (string job, HttpRequest request, SyncRunner runner,
+    IConfiguration configuration, IHostApplicationLifetime lifetime) =>
+{
+    var expected = configuration["Admin:Token"];
+    if (string.IsNullOrWhiteSpace(expected))
+    {
+        return Results.NotFound();
+    }
+
+    var provided = request.Headers["X-Admin-Token"].ToString();
+    if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(provided), Encoding.UTF8.GetBytes(expected)))
+    {
+        return Results.Unauthorized();
+    }
+
+    var outcome = await runner.RunNowAsync(job, lifetime.ApplicationStopping);
+    return outcome.Status switch
+    {
+        SyncRunStatus.UnknownJob => Results.NotFound(outcome),
+        SyncRunStatus.Busy => Results.Conflict(outcome),
+        _ => Results.Ok(outcome),
+    };
 });
 
 app.MapControllerRoute(
