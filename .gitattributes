@@ -1,0 +1,13 @@
+# Normalize line endings in the repository (LF), checkout per platform
+* text=auto
+
+*.cs      text diff=csharp
+*.cshtml  text
+*.sln     text eol=crlf
+*.sh      text eol=lf
+Dockerfile text eol=lf
+
+*.png  binary
+*.jpg  binary
+*.ttf  binary
+*.woff2 binary
