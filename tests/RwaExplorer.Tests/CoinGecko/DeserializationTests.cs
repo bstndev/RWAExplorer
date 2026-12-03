@@ -1,0 +1,96 @@
+using RwaExplorer.Infrastructure.CoinGecko;
+
+namespace RwaExplorer.Tests.CoinGecko;
+
+/// <summary>DTOs must read the real payloads captured during the POC.</summary>
+public class DeserializationTests
+{
+    [Fact]
+    public void Issuers_list_is_read()
+    {
+        var issuers = Fixtures.Deserialize<List<RwaIssuerDto>>("rwas-issuers-list.json");
+
+        Assert.NotEmpty(issuers);
+        Assert.Contains(issuers, i => i.Id == "xstocks-ecosystem" && i.Name == "xStocks");
+        Assert.Contains(issuers, i => i.Id == "ondo-tokenized-assets");
+    }
+
+    [Fact]
+    public void Rwa_list_reads_asset_type()
+    {
+        var list = Fixtures.Deserialize<List<RwaListItemDto>>("rwas-list.json");
+
+        Assert.Equal(30, list.Count);
+        Assert.All(list, r => Assert.False(string.IsNullOrEmpty(r.Id)));
+        Assert.Contains(list, r => r.AssetType == "stock");
+    }
+
+    [Fact]
+    public void Rwa_markets_reads_aggregated_tokenized_market_data()
+    {
+        var markets = Fixtures.Deserialize<List<RwaMarketDto>>("rwas-markets.json");
+
+        var gold = Assert.Single(markets, m => m.Id == "gold");
+        Assert.Equal("commodity", gold.AssetType);
+        Assert.NotNull(gold.TokenizedMarketData);
+        Assert.True(gold.TokenizedMarketData.CurrentPrice > 0);
+        Assert.True(gold.TokenizedMarketData.MarketCap > 0);
+        Assert.NotNull(gold.TokenizedMarketData.LastUpdated);
+    }
+
+    [Fact]
+    public void Rwa_detail_exposes_tokens_platforms_and_issuers()
+    {
+        var nvidia = Fixtures.Deserialize<RwaDetailDto>("rwas-nvidia-tokens.json");
+
+        Assert.Equal("nvidia", nvidia.Id);
+        Assert.NotNull(nvidia.Tokens);
+        var xstock = Assert.Single(nvidia.Tokens, t => t.Id == "nvidia-xstock");
+        Assert.Equal("xstocks-ecosystem", xstock.IssuerDetails?.Id);
+        Assert.NotNull(xstock.Platforms);
+        Assert.Equal("Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh", xstock.Platforms["solana"]);
+        Assert.True(xstock.Platforms.Count > 1); // multi-chain token
+    }
+
+    [Fact]
+    public void Rwa_detail_lists_several_solana_issuers_for_gold()
+    {
+        var gold = Fixtures.Deserialize<RwaDetailDto>("rwas-gold-tokens.json");
+
+        var solanaIssuers = gold.Tokens!
+            .Where(t => t.Platforms?.ContainsKey("solana") == true)
+            .Select(t => t.IssuerDetails?.Id)
+            .Distinct()
+            .ToList();
+
+        Assert.True(solanaIssuers.Count >= 2, $"expected several Solana issuers, got {solanaIssuers.Count}");
+    }
+
+    [Fact]
+    public void Onchain_tokens_parse_numbers_sent_as_strings()
+    {
+        var envelope = Fixtures.Deserialize<OnchainEnvelope<OnchainTokenDto>>("onchain-solana-tokens-multi.json");
+
+        Assert.NotNull(envelope.Data);
+        var paxg = Assert.Single(envelope.Data, d => d.Attributes?.Symbol == "PAXG").Attributes!;
+        Assert.Equal("5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW", paxg.Address);
+        Assert.Equal("pax-gold", paxg.CoingeckoCoinId);
+        Assert.Equal(4924.640696, paxg.NormalizedTotalSupply!.Value, 6);
+        Assert.True(paxg.PriceUsd > 1000);
+        Assert.True(paxg.TotalReserveInUsd > 0);
+        Assert.True(paxg.VolumeUsd?.H24 > 0);
+        // Pitfall found in the POC: onchain market_cap_usd is the coin's GLOBAL market cap, far above the Solana value.
+        Assert.True(paxg.MarketCapUsd > paxg.FdvUsd * 10);
+    }
+
+    [Fact]
+    public void Coin_markets_read_reference_price_and_market_cap()
+    {
+        var coins = Fixtures.Deserialize<List<CoinMarketDto>>("coins-markets.json");
+
+        var paxg = Assert.Single(coins, c => c.Id == "pax-gold");
+        Assert.True(paxg.CurrentPrice > 1000);
+        Assert.True(paxg.MarketCap > 0);
+        Assert.True(paxg.CirculatingSupply > 0);
+    }
+}

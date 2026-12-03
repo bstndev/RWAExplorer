@@ -1,0 +1,6 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain model and pure analytics (valuation, liquidity classification, insights).
+       No I/O, no external dependencies: everything here is unit-testable. -->
+
+</Project>

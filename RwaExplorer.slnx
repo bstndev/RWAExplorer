@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RwaExplorer.Core/RwaExplorer.Core.csproj" />
+    <Project Path="src/RwaExplorer.Infrastructure/RwaExplorer.Infrastructure.csproj" />
+    <Project Path="src/RwaExplorer.Web/RwaExplorer.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RwaExplorer.Tests/RwaExplorer.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="README.md" />
+  </Folder>
+</Solution>

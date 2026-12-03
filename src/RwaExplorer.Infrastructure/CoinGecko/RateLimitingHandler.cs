@@ -1,0 +1,49 @@
+using System.Threading.RateLimiting;
+using Microsoft.Extensions.Options;
+
+namespace RwaExplorer.Infrastructure.CoinGecko;
+
+/// <summary>
+/// Process-wide CoinGecko throttle (singleton). The per-minute limit is per API key and shared
+/// with any other project using the same key, so the app stays below it on its own side.
+/// </summary>
+public sealed class CoinGeckoRateLimiter : IDisposable
+{
+    private readonly SlidingWindowRateLimiter _limiter;
+
+    public CoinGeckoRateLimiter(IOptions<CoinGeckoOptions> options)
+    {
+        _limiter = new SlidingWindowRateLimiter(new SlidingWindowRateLimiterOptions
+        {
+            PermitLimit = options.Value.EffectiveRequestsPerMinute,
+            Window = TimeSpan.FromMinutes(1),
+            SegmentsPerWindow = 6,
+            QueueLimit = 10_000,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+        });
+    }
+
+    public ValueTask<RateLimitLease> AcquireAsync(CancellationToken cancellationToken) =>
+        _limiter.AcquireAsync(1, cancellationToken);
+
+    public void Dispose() => _limiter.Dispose();
+}
+
+/// <summary>
+/// Applies <see cref="CoinGeckoRateLimiter"/> to every request. Registered inside the resilience
+/// handler, so each retry attempt is throttled too. Handler instances are recycled by
+/// IHttpClientFactory; the limiter itself is a singleton, so the budget survives recycling.
+/// </summary>
+public sealed class RateLimitingHandler(CoinGeckoRateLimiter limiter) : DelegatingHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        using var lease = await limiter.AcquireAsync(cancellationToken).ConfigureAwait(false);
+        if (!lease.IsAcquired)
+        {
+            throw new CoinGeckoException("Client-side CoinGecko rate limit queue is full.");
+        }
+
+        return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+}

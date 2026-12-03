@@ -1,0 +1,64 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
+using RwaExplorer.Infrastructure.CoinGecko;
+using RwaExplorer.Infrastructure.Persistence;
+
+namespace RwaExplorer.Infrastructure;
+
+public static class DependencyInjection
+{
+    /// <summary>Environment variable aliases used by this project (see .env.example).</summary>
+    public const string ApiKeyEnvVar = "COINGECKO_HACKATHON_API_KEY";
+    public const string PlanEnvVar = "COINGECKO_HACKATHON_PLAN";
+
+    /// <summary>Maps COINGECKO_HACKATHON_* environment variables onto the "CoinGecko" configuration section.</summary>
+    public static void ApplyCoinGeckoEnvironmentAliases(this IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var key = Environment.GetEnvironmentVariable(ApiKeyEnvVar);
+        if (!string.IsNullOrWhiteSpace(key))
+        {
+            configuration[$"{CoinGeckoOptions.SectionName}:{nameof(CoinGeckoOptions.ApiKey)}"] = key;
+        }
+
+        var plan = Environment.GetEnvironmentVariable(PlanEnvVar);
+        if (!string.IsNullOrWhiteSpace(plan))
+        {
+            configuration[$"{CoinGeckoOptions.SectionName}:{nameof(CoinGeckoOptions.Plan)}"] = plan;
+        }
+    }
+
+    public static IServiceCollection AddRwaExplorerInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddOptions<CoinGeckoOptions>()
+            .Bind(configuration.GetSection(CoinGeckoOptions.SectionName))
+            .ValidateOnStart();
+
+        services.AddSingleton<CoinGeckoRateLimiter>();
+        services.AddTransient<RateLimitingHandler>();
+
+        var timeoutSeconds = configuration.GetValue<int?>($"{CoinGeckoOptions.SectionName}:{nameof(CoinGeckoOptions.TimeoutSeconds)}") ?? 30;
+
+        // Order matters: the resilience handler (retries on 429/5xx, honours Retry-After) is the outer
+        // handler; the rate limiter is inner, so every attempt consumes a permit.
+        var http = services.AddHttpClient<ICoinGeckoClient, CoinGeckoClient>();
+        http.AddStandardResilienceHandler(o =>
+        {
+            o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+            o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(Math.Max(timeoutSeconds * 2, 60));
+            o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(timeoutSeconds * 4);
+            o.Retry.MaxRetryAttempts = 3;
+        });
+        http.AddHttpMessageHandler<RateLimitingHandler>();
+
+        var connectionString = configuration.GetConnectionString("Default") ?? "Data Source=data/rwaexplorer.db";
+        services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
+
+        return services;
+    }
+}
