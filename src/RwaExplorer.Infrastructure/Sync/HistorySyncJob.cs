@@ -9,7 +9,7 @@ using RwaExplorer.Infrastructure.Persistence;
 namespace RwaExplorer.Infrastructure.Sync;
 
 /// <summary>
-/// "How did it evolve?" — daily series for the dashboard tiles (T5.1/T5.2), completed UTC days only.
+/// "How did it evolve?" — daily series for the dashboard tiles, completed UTC days only.
 /// <list type="bullet">
 /// <item>Value, token / RWA / issuer counts: from CoinGecko coin price and market cap history
 /// (<c>/coins/{id}/market_chart</c>), valued with the current Solana supply (documented estimate).</item>
@@ -18,28 +18,50 @@ namespace RwaExplorer.Infrastructure.Sync;
 /// First run: <see cref="HistoryDays"/> days (≈ 1 call per coin). Then only the missing days; 0 call when up to date.
 /// No extrapolation: see <see cref="DailySeries"/>.
 /// </summary>
-public sealed class HistorySyncJob(
-    ICoinGeckoClient client,
-    AppDbContext db,
-    IOptions<SyncOptions> options,
-    TimeProvider time,
-    ILogger<HistorySyncJob> logger) : ISyncJob
+public sealed class HistorySyncJob : ISyncJob
 {
     public const string JobName = "history";
     public const int HistoryDays = 90;
 
-    public string Name => JobName;
+    private readonly ICoinGeckoClient _client;
+    private readonly AppDbContext _db;
+    private readonly IOptions<SyncOptions> _options;
+    private readonly TimeProvider _time;
+    private readonly ILogger<HistorySyncJob> _logger;
 
-    public TimeSpan Interval => TimeSpan.FromHours(24);
+    public HistorySyncJob(
+        ICoinGeckoClient client,
+        AppDbContext db,
+        IOptions<SyncOptions> options,
+        TimeProvider time,
+        ILogger<HistorySyncJob> logger)
+    {
+        _client = client;
+        _db = db;
+        _options = options;
+        _time = time;
+        _logger = logger;
+    }
+
+    public string Name
+    {
+        get { return JobName; }
+    }
+
+    public TimeSpan Interval
+    {
+        get { return TimeSpan.FromHours(24); }
+    }
 
     public async Task<SyncJobResult> RunAsync(CancellationToken ct)
     {
-        var now = time.GetUtcNow().UtcDateTime;
-        var today = DateOnly.FromDateTime(now);
-        var yesterday = today.AddDays(-1);
-        var cutoff = now.AddDays(-options.Value.TokenStaleDays);
+        DateTime now = _time.GetUtcNow().UtcDateTime;
+        DateOnly today = DateOnly.FromDateTime(now);
+        DateOnly yesterday = today.AddDays(-1);
+        DateTime cutoff = now.AddDays(-_options.Value.TokenStaleDays);
 
-        var tokens = await db.Tokens.AsNoTracking()
+        // Anonymous type: "var" is required here.
+        var tokens = await _db.Tokens.AsNoTracking()
             .Where(t => t.Chain == Chains.Solana && t.LastSeenAtUtc >= cutoff && t.CoinGeckoCoinId != null)
             .Select(t => new { t.Id, t.RwaId, t.IssuerId, CoinId = t.CoinGeckoCoinId! })
             .ToListAsync(ct).ConfigureAwait(false);
@@ -49,7 +71,7 @@ public sealed class HistorySyncJob(
         }
 
         // Current Solana supply per token (latest market snapshot).
-        var supplies = await db.TokenSnapshots.AsNoTracking()
+        Dictionary<int, double> supplies = await _db.TokenSnapshots.AsNoTracking()
             .Where(s => s.SolanaSupply != null)
             .GroupBy(s => s.TokenId)
             .Select(g => g.OrderByDescending(s => s.AtUtc).Select(s => new { s.TokenId, s.SolanaSupply }).First())
@@ -59,37 +81,43 @@ public sealed class HistorySyncJob(
             return SyncJobResult.NotReady("No market snapshot yet: run the market job first.");
         }
 
-        var lastDay = await db.DailyMetrics.Where(m => m.Key == MetricKeys.SolanaValue)
+        DateOnly? lastDay = await _db.DailyMetrics.Where(m => m.Key == MetricKeys.SolanaValue)
             .MaxAsync(m => (DateOnly?)m.Date, ct).ConfigureAwait(false);
-        if (lastDay >= yesterday)
+        if (lastDay != null && lastDay.Value >= yesterday)
         {
             return new SyncJobResult(0, $"Up to date (last day {lastDay:yyyy-MM-dd}).");
         }
 
-        var days = lastDay is null ? HistoryDays : Math.Clamp(yesterday.DayNumber - lastDay.Value.DayNumber + 1, 2, HistoryDays);
-        var rangeStart = today.AddDays(-days);
+        // First run: the full history. Then only the missing days (at least 2, to recompute yesterday).
+        int days = HistoryDays;
+        if (lastDay != null)
+        {
+            days = Math.Clamp(yesterday.DayNumber - lastDay.Value.DayNumber + 1, 2, HistoryDays);
+        }
+
+        DateOnly rangeStart = today.AddDays(-days);
 
         // 1. Price and market cap history per coin
-        var charts = new Dictionary<string, (SortedDictionary<DateOnly, double> Prices, SortedDictionary<DateOnly, double> Caps)>(StringComparer.Ordinal);
+        var charts = new Dictionary<string, CoinHistory>(StringComparer.Ordinal);
         var failedCoins = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var coinId in tokens.Select(t => t.CoinId).Distinct(StringComparer.Ordinal))
+        foreach (string coinId in tokens.Select(t => t.CoinId).Distinct(StringComparer.Ordinal))
         {
             try
             {
-                var chart = await client.GetCoinMarketChartAsync(coinId, days, ct).ConfigureAwait(false);
-                if (chart is null)
+                MarketChartDto? chart = await _client.GetCoinMarketChartAsync(coinId, days, ct).ConfigureAwait(false);
+                if (chart == null)
                 {
                     continue; // unknown coin: no history, not expected
                 }
 
-                charts[coinId] = (
+                charts[coinId] = new CoinHistory(
                     DailySeries.DailyCloses(DailySeries.FromUnixMs(chart.Prices), today),
                     DailySeries.DailyCloses(DailySeries.FromUnixMs(chart.MarketCaps), today));
             }
             catch (CoinGeckoException ex)
             {
                 failedCoins.Add(coinId);
-                logger.LogWarning("History: chart for {Coin} failed: {Error}", coinId, ex.Message);
+                _logger.LogWarning("History: chart for {Coin} failed: {Error}", coinId, ex.Message);
             }
         }
 
@@ -101,38 +129,48 @@ public sealed class HistorySyncJob(
         // 2. Per-token daily values. A token whose chart failed is "expected but missing" over the whole range,
         //    so the coverage rule drops affected days instead of publishing an underestimated total.
         var valueSeries = new List<TokenDailySeries>();
-        var presence = new List<(TokenDailySeries Series, string RwaId, string? IssuerId)>();
+        var presence = new List<TokenPresence>();
         foreach (var token in tokens)
         {
             if (failedCoins.Contains(token.CoinId))
             {
                 var missing = new TokenDailySeries(new Dictionary<DateOnly, double>(), rangeStart, yesterday);
                 valueSeries.Add(missing);
-                presence.Add((missing, token.RwaId, token.IssuerId));
+                presence.Add(new TokenPresence(missing, token.RwaId, token.IssuerId));
                 continue;
             }
 
-            if (!charts.TryGetValue(token.CoinId, out var chart) || chart.Prices.Count == 0)
+            if (!charts.TryGetValue(token.CoinId, out CoinHistory? chart) || chart.Prices.Count == 0)
             {
                 continue;
             }
 
-            presence.Add((new TokenDailySeries(chart.Prices.ToDictionary(kv => kv.Key, _ => 1.0)), token.RwaId, token.IssuerId));
+            // Presence series: 1 on each day the coin has a price.
+            Dictionary<DateOnly, double> presentDays = chart.Prices.ToDictionary(kv => kv.Key, kv => 1.0);
+            presence.Add(new TokenPresence(new TokenDailySeries(presentDays), token.RwaId, token.IssuerId));
 
-            if (!supplies.TryGetValue(token.Id, out var supply))
+            if (!supplies.TryGetValue(token.Id, out double supply))
             {
                 continue;
             }
 
             var values = new Dictionary<DateOnly, double>();
-            foreach (var (day, price) in chart.Prices)
+            foreach (KeyValuePair<DateOnly, double> point in chart.Prices)
             {
-                var valuation = ValuationService.Value(new ValuationInput(
-                    SolanaSupply: supply, OnchainPriceUsd: null, LiquidityUsd: null,
-                    CoinPriceUsd: price, CoinMarketCapUsd: chart.Caps.TryGetValue(day, out var cap) ? cap : null, RwaPriceUsd: null));
-                if (valuation.TrustedValueUsd is { } value)
+                DateOnly day = point.Key;
+                double? cap = null;
+                if (chart.Caps.TryGetValue(day, out double capValue))
                 {
-                    values[day] = value;
+                    cap = capValue;
+                }
+
+                var input = new ValuationInput(
+                    SolanaSupply: supply, OnchainPriceUsd: null, LiquidityUsd: null,
+                    CoinPriceUsd: point.Value, CoinMarketCapUsd: cap, RwaPriceUsd: null);
+                ValuationResult valuation = ValuationService.Value(input);
+                if (valuation.TrustedValueUsd != null)
+                {
+                    values[day] = valuation.TrustedValueUsd.Value;
                 }
             }
 
@@ -141,51 +179,65 @@ public sealed class HistorySyncJob(
 
         // 3. Aggregates (only days with enough coverage), within the requested range.
         var rows = new List<DailyMetric>();
-        void Add(string key, DateOnly day, double value)
+
+        foreach (KeyValuePair<DateOnly, DailyAggregate> entry in DailySeries.Sum(valueSeries))
         {
-            if (day >= rangeStart && day <= yesterday)
-            {
-                rows.Add(new DailyMetric { Date = day, Key = key, Value = value });
-            }
+            AddIfInRange(rows, rangeStart, yesterday, MetricKeys.SolanaValue, entry.Key, entry.Value.Sum);
         }
 
-        foreach (var (day, aggregate) in DailySeries.Sum(valueSeries))
+        foreach (KeyValuePair<DateOnly, DailyAggregate> entry in DailySeries.Sum(presence.Select(p => p.Series)))
         {
-            Add(MetricKeys.SolanaValue, day, aggregate.Sum);
-        }
+            DateOnly day = entry.Key;
+            List<TokenPresence> present = presence.Where(p => p.Series.Values.ContainsKey(day)).ToList();
+            int rwaCount = present.Select(p => p.RwaId).Distinct(StringComparer.Ordinal).Count();
+            int issuerCount = present.Select(p => p.IssuerId).OfType<string>().Distinct(StringComparer.Ordinal).Count();
 
-        foreach (var (day, aggregate) in DailySeries.Sum(presence.Select(p => p.Series)))
-        {
-            var present = presence.Where(p => p.Series.Values.ContainsKey(day)).ToList();
-            Add(MetricKeys.SolanaTokens, day, aggregate.Count);
-            Add(MetricKeys.SolanaRwas, day, present.Select(p => p.RwaId).Distinct(StringComparer.Ordinal).Count());
-            Add(MetricKeys.SolanaIssuers, day, present.Select(p => p.IssuerId).OfType<string>().Distinct(StringComparer.Ordinal).Count());
+            AddIfInRange(rows, rangeStart, yesterday, MetricKeys.SolanaTokens, day, entry.Value.Count);
+            AddIfInRange(rows, rangeStart, yesterday, MetricKeys.SolanaRwas, day, rwaCount);
+            AddIfInRange(rows, rangeStart, yesterday, MetricKeys.SolanaIssuers, day, issuerCount);
         }
 
         // Liquidity: daily close of our own snapshots.
-        var rangeStartUtc = rangeStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var todayUtc = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var liquidityPoints = await db.TokenSnapshots.AsNoTracking()
+        DateTime rangeStartUtc = rangeStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        DateTime todayUtc = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        // Anonymous type: "var" is required here.
+        var liquidityPoints = await _db.TokenSnapshots.AsNoTracking()
             .Where(s => s.AtUtc >= rangeStartUtc && s.AtUtc < todayUtc && s.LiquidityUsd != null)
             .Select(s => new { s.TokenId, s.AtUtc, Liquidity = s.LiquidityUsd!.Value })
             .ToListAsync(ct).ConfigureAwait(false);
-        var liquiditySeries = liquidityPoints
+        IEnumerable<TokenDailySeries> liquiditySeries = liquidityPoints
             .GroupBy(p => p.TokenId)
             .Select(g => new TokenDailySeries(DailySeries.DailyCloses(g.Select(p => (p.AtUtc, p.Liquidity)), today)));
-        foreach (var (day, aggregate) in DailySeries.Sum(liquiditySeries))
+        foreach (KeyValuePair<DateOnly, DailyAggregate> entry in DailySeries.Sum(liquiditySeries))
         {
-            Add(MetricKeys.SolanaLiquidity, day, aggregate.Sum);
+            AddIfInRange(rows, rangeStart, yesterday, MetricKeys.SolanaLiquidity, entry.Key, entry.Value.Sum);
         }
 
         // 4. Upsert: replace the rows of the recomputed (day, key) pairs.
-        var keys = rows.Select(r => (r.Date, r.Key)).ToHashSet();
-        var existing = await db.DailyMetrics.Where(m => m.Date >= rangeStart && m.Date <= yesterday).ToListAsync(ct).ConfigureAwait(false);
-        db.DailyMetrics.RemoveRange(existing.Where(m => keys.Contains((m.Date, m.Key))));
-        db.DailyMetrics.AddRange(rows);
-        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        HashSet<(DateOnly Date, string Key)> keys = rows.Select(r => (r.Date, r.Key)).ToHashSet();
+        List<DailyMetric> existing = await _db.DailyMetrics
+            .Where(m => m.Date >= rangeStart && m.Date <= yesterday)
+            .ToListAsync(ct).ConfigureAwait(false);
+        _db.DailyMetrics.RemoveRange(existing.Where(m => keys.Contains((m.Date, m.Key))));
+        _db.DailyMetrics.AddRange(rows);
+        await _db.SaveChangesAsync(ct).ConfigureAwait(false);
 
-        var publishedDays = rows.Where(r => r.Key == MetricKeys.SolanaValue).Select(r => r.Date).Distinct().Count();
+        int publishedDays = rows.Where(r => r.Key == MetricKeys.SolanaValue).Select(r => r.Date).Distinct().Count();
         return new SyncJobResult(rows.Count,
             $"{days} days requested for {charts.Count} coins ({failedCoins.Count} failed); {publishedDays} value days published, others skipped for coverage.");
     }
+
+    private static void AddIfInRange(List<DailyMetric> rows, DateOnly from, DateOnly to, string key, DateOnly day, double value)
+    {
+        if (day >= from && day <= to)
+        {
+            rows.Add(new DailyMetric { Date = day, Key = key, Value = value });
+        }
+    }
+
+    /// <summary>Daily closes of one coin: price and global market cap.</summary>
+    private sealed record CoinHistory(SortedDictionary<DateOnly, double> Prices, SortedDictionary<DateOnly, double> Caps);
+
+    /// <summary>Days on which a token existed, with its RWA and issuer (for the counts).</summary>
+    private sealed record TokenPresence(TokenDailySeries Series, string RwaId, string? IssuerId);
 }

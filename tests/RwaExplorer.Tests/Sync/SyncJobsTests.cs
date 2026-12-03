@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using RwaExplorer.Core.Domain;
 using RwaExplorer.Infrastructure.CoinGecko;
+using RwaExplorer.Infrastructure.Persistence;
 using RwaExplorer.Infrastructure.Sync;
 
 namespace RwaExplorer.Tests.Sync;
@@ -13,24 +14,30 @@ public sealed class SyncJobsTests : IAsyncLifetime
     private const string PaxgMint = "5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW";
     private const string NvdaxMint = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
 
-    private readonly ManualTimeProvider _time = new(new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero));
-    private readonly FakeCoinGeckoClient _client = new();
+    private readonly ManualTimeProvider _time = new ManualTimeProvider(new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero));
+    private readonly FakeCoinGeckoClient _client = new FakeCoinGeckoClient();
     private TestDatabase _database = null!;
 
-    public async Task InitializeAsync() => _database = await TestDatabase.CreateAsync();
+    public async Task InitializeAsync()
+    {
+        _database = await TestDatabase.CreateAsync();
+    }
 
-    public async Task DisposeAsync() => await _database.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        await _database.DisposeAsync();
+    }
 
     private async Task<SyncJobResult> RunCatalogAsync(SyncOptions? options = null)
     {
-        await using var db = _database.NewContext();
+        await using AppDbContext db = _database.NewContext();
         var job = new CatalogSyncJob(_client, db, Options.Create(options ?? new SyncOptions()), _time, NullLogger<CatalogSyncJob>.Instance);
         return await job.RunAsync(default);
     }
 
     private async Task<SyncJobResult> RunMarketAsync()
     {
-        await using var db = _database.NewContext();
+        await using AppDbContext db = _database.NewContext();
         var job = new MarketSyncJob(_client, db, Options.Create(new SyncOptions()),
             Options.Create(new CoinGeckoOptions { Plan = CoinGeckoPlan.Pro }), _time, NullLogger<MarketSyncJob>.Instance);
         return await job.RunAsync(default);
@@ -41,15 +48,15 @@ public sealed class SyncJobsTests : IAsyncLifetime
     [Fact]
     public async Task Catalog_stores_only_solana_tokens_with_their_issuer()
     {
-        var result = await RunCatalogAsync();
+        SyncJobResult result = await RunCatalogAsync();
 
-        await using var db = _database.NewContext();
-        var tokens = await db.Tokens.ToListAsync();
+        await using AppDbContext db = _database.NewContext();
+        List<Token> tokens = await db.Tokens.ToListAsync();
         Assert.NotEmpty(tokens);
         Assert.All(tokens, t => Assert.Equal(Chains.Solana, t.Chain));
         Assert.Equal(tokens.Count, result.ItemCount);
 
-        var nvdax = Assert.Single(tokens, t => t.Address == NvdaxMint);
+        Token nvdax = Assert.Single(tokens, t => t.Address == NvdaxMint);
         Assert.Equal("nvidia", nvdax.RwaId);
         Assert.Equal("xstocks-ecosystem", nvdax.IssuerId);
         Assert.Equal("nvidia-xstock", nvdax.CoinGeckoCoinId);
@@ -63,9 +70,10 @@ public sealed class SyncJobsTests : IAsyncLifetime
     {
         await RunCatalogAsync();
 
-        await using var db = _database.NewContext();
+        await using AppDbContext db = _database.NewContext();
         // Only the two RWAs with fixtures (and Solana tokens) are stored; the other markets returned no detail.
-        Assert.Equal(["gold", "nvidia"], await db.Rwas.OrderBy(r => r.Id).Select(r => r.Id).ToListAsync());
+        List<string> rwaIds = await db.Rwas.OrderBy(r => r.Id).Select(r => r.Id).ToListAsync();
+        Assert.Equal(new List<string> { "gold", "nvidia" }, rwaIds);
         Assert.Equal("commodity", (await db.Rwas.FindAsync("gold"))!.AssetType);
     }
 
@@ -73,12 +81,12 @@ public sealed class SyncJobsTests : IAsyncLifetime
     public async Task Catalog_is_idempotent_and_tracks_first_and_last_seen()
     {
         await RunCatalogAsync();
-        var firstRun = _time.Now.UtcDateTime;
+        DateTime firstRun = _time.Now.UtcDateTime;
         _time.Advance(TimeSpan.FromDays(1));
         await RunCatalogAsync();
 
-        await using var db = _database.NewContext();
-        var tokens = await db.Tokens.ToListAsync();
+        await using AppDbContext db = _database.NewContext();
+        List<Token> tokens = await db.Tokens.ToListAsync();
         Assert.Equal(tokens.Count, tokens.Select(t => t.Address).Distinct().Count());
         Assert.All(tokens, t => Assert.Equal(firstRun, t.FirstSeenAtUtc));
         Assert.All(tokens, t => Assert.Equal(_time.Now.UtcDateTime, t.LastSeenAtUtc));
@@ -90,8 +98,9 @@ public sealed class SyncJobsTests : IAsyncLifetime
         // Gold ($5.4B tokenized) is larger than Nvidia ($0.4B) in the fixture.
         await RunCatalogAsync(new SyncOptions { CatalogMaxRwas = 1 });
 
-        await using var db = _database.NewContext();
-        Assert.Equal(["gold"], await db.Rwas.Select(r => r.Id).ToListAsync());
+        await using AppDbContext db = _database.NewContext();
+        List<string> rwaIds = await db.Rwas.Select(r => r.Id).ToListAsync();
+        Assert.Equal(new List<string> { "gold" }, rwaIds);
         Assert.Equal(1, _client.Calls["detail"]);
     }
 
@@ -99,12 +108,12 @@ public sealed class SyncJobsTests : IAsyncLifetime
     public async Task Demo_plan_details_at_most_50_rwas_by_default()
     {
         var demo = new FakeCoinGeckoClient { Plan = CoinGeckoPlan.Demo };
-        for (var i = 0; i < 80; i++)
+        for (int i = 0; i < 80; i++)
         {
             demo.Markets.Add(new RwaMarketDto($"extra-{i}", "x", "X", "stock", null, null));
         }
 
-        await using var db = _database.NewContext();
+        await using AppDbContext db = _database.NewContext();
         await new CatalogSyncJob(demo, db, Options.Create(new SyncOptions()), _time, NullLogger<CatalogSyncJob>.Instance).RunAsync(default);
 
         Assert.Equal(CatalogSyncJob.DemoMaxRwas, demo.Calls["detail"]);
@@ -113,14 +122,14 @@ public sealed class SyncJobsTests : IAsyncLifetime
     [Fact]
     public async Task Catalog_fails_when_too_many_details_fail_but_keeps_what_it_got()
     {
-        foreach (var m in _client.Markets.Where(m => m.Id != "gold"))
+        foreach (RwaMarketDto m in _client.Markets.Where(m => m.Id != "gold"))
         {
             _client.FailingRwaIds.Add(m.Id);
         }
 
         await Assert.ThrowsAsync<CoinGeckoException>(() => RunCatalogAsync());
 
-        await using var db = _database.NewContext();
+        await using AppDbContext db = _database.NewContext();
         Assert.True(await db.Tokens.AnyAsync(t => t.RwaId == "gold"));
     }
 
@@ -129,7 +138,7 @@ public sealed class SyncJobsTests : IAsyncLifetime
     [Fact]
     public async Task Market_is_not_ready_before_the_catalog()
     {
-        var result = await RunMarketAsync();
+        SyncJobResult result = await RunMarketAsync();
 
         Assert.False(result.Completed);
         Assert.False(_client.Calls.ContainsKey("onchain"));
@@ -140,13 +149,13 @@ public sealed class SyncJobsTests : IAsyncLifetime
     {
         await RunCatalogAsync();
 
-        var result = await RunMarketAsync();
+        SyncJobResult result = await RunMarketAsync();
 
-        await using var db = _database.NewContext();
-        var snapshots = await db.TokenSnapshots.Include(s => s.Token).ToListAsync();
+        await using AppDbContext db = _database.NewContext();
+        List<TokenSnapshot> snapshots = await db.TokenSnapshots.Include(s => s.Token).ToListAsync();
         Assert.Equal(snapshots.Count, result.ItemCount);
 
-        var paxg = Assert.Single(snapshots, s => s.Token!.Address == PaxgMint);
+        TokenSnapshot paxg = Assert.Single(snapshots, s => s.Token!.Address == PaxgMint);
         Assert.Equal(ReferencePriceSource.Coin, paxg.ReferencePriceSource);
         Assert.Equal(ValueStatus.Ok, paxg.ValueStatus);
         Assert.InRange(paxg.SolanaValueUsd!.Value, 18_000_000, 19_000_000); // not the $1.67B global market cap
@@ -161,9 +170,9 @@ public sealed class SyncJobsTests : IAsyncLifetime
         await RunCatalogAsync();
         _client.MissingOnchain.Add(PaxgMint);
 
-        var result = await RunMarketAsync();
+        SyncJobResult result = await RunMarketAsync();
 
-        await using var db = _database.NewContext();
+        await using AppDbContext db = _database.NewContext();
         Assert.False(await db.TokenSnapshots.AnyAsync(s => s.Token!.Address == PaxgMint));
         Assert.True(await db.TokenSnapshots.AnyAsync(s => s.Token!.Address == NvdaxMint));
         Assert.Contains("tokens without onchain data", result.Message, StringComparison.Ordinal);
@@ -178,7 +187,7 @@ public sealed class SyncJobsTests : IAsyncLifetime
 
         await Assert.ThrowsAsync<CoinGeckoException>(RunMarketAsync);
 
-        await using var db = _database.NewContext();
+        await using AppDbContext db = _database.NewContext();
         Assert.Equal(0, await db.TokenSnapshots.CountAsync());
     }
 
@@ -188,7 +197,7 @@ public sealed class SyncJobsTests : IAsyncLifetime
         await RunCatalogAsync();
         _time.Advance(TimeSpan.FromDays(8)); // catalog not refreshed for more than TokenStaleDays
 
-        var result = await RunMarketAsync();
+        SyncJobResult result = await RunMarketAsync();
 
         Assert.False(result.Completed);
     }

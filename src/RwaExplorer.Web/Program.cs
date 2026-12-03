@@ -4,13 +4,14 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using RwaExplorer.Core.Domain;
 using RwaExplorer.Infrastructure;
 using RwaExplorer.Infrastructure.CoinGecko;
 using RwaExplorer.Infrastructure.Persistence;
 using RwaExplorer.Infrastructure.Sync;
 using RwaExplorer.Web;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 // COINGECKO_HACKATHON_API_KEY / COINGECKO_HACKATHON_PLAN → "CoinGecko" section.
 builder.Configuration.ApplyCoinGeckoEnvironmentAliases();
@@ -27,13 +28,14 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.KnownProxies.Clear();
 });
 
-var app = builder.Build();
+WebApplication app = builder.Build();
 
 // Database: copy the shipped pre-filled database if none exists, back up, apply migrations.
-var seedPath = app.Configuration["Database:SeedPath"] ?? DatabaseInitializer.DefaultSeedPath;
-await using (var scope = app.Services.CreateAsyncScope())
+string seedPath = app.Configuration["Database:SeedPath"] ?? DatabaseInitializer.DefaultSeedPath;
+await using (AsyncServiceScope scope = app.Services.CreateAsyncScope())
 {
-    await DatabaseInitializer.InitializeAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), seedPath, app.Logger);
+    AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await DatabaseInitializer.InitializeAsync(db, seedPath, app.Logger);
 }
 
 // Command-line mode (sync / seed export): run and exit without starting the web server.
@@ -42,7 +44,7 @@ if (Cli.IsCommand(args))
     return await Cli.RunAsync(app.Services, args, seedPath);
 }
 
-var coinGecko = app.Services.GetRequiredService<IOptions<CoinGeckoOptions>>().Value;
+CoinGeckoOptions coinGecko = app.Services.GetRequiredService<IOptions<CoinGeckoOptions>>().Value;
 if (string.IsNullOrWhiteSpace(coinGecko.ApiKey))
 {
     app.Logger.LogWarning(
@@ -67,7 +69,7 @@ app.MapStaticAssets();
 // Liveness + configuration check. "?api=true" also pings CoinGecko (costs one API call).
 app.MapGet("/health", async (AppDbContext db, ICoinGeckoClient client, bool? api, CancellationToken ct) =>
 {
-    var database = await db.Database.CanConnectAsync(ct);
+    bool database = await db.Database.CanConnectAsync(ct);
     bool? coinGeckoReachable = null;
     if (api == true)
     {
@@ -85,17 +87,25 @@ app.MapGet("/health", async (AppDbContext db, ICoinGeckoClient client, bool? api
         }
     }
 
+    int? tokens = null;
+    int? snapshots = null;
+    List<SyncState>? sync = null;
+    if (database)
+    {
+        tokens = await db.Tokens.CountAsync(ct);
+        snapshots = await db.TokenSnapshots.CountAsync(ct);
+        sync = await db.SyncStates.AsNoTracking().OrderBy(s => s.JobName).ToListAsync(ct);
+    }
+
     return Results.Ok(new
     {
         status = database ? "ok" : "degraded",
         plan = client.Plan.ToString(),
         apiKeyConfigured = !string.IsNullOrWhiteSpace(coinGecko.ApiKey),
         database,
-        tokens = database ? await db.Tokens.CountAsync(ct) : (int?)null,
-        snapshots = database ? await db.TokenSnapshots.CountAsync(ct) : (int?)null,
-        sync = database
-            ? await db.SyncStates.AsNoTracking().OrderBy(s => s.JobName).ToListAsync(ct)
-            : null,
+        tokens,
+        snapshots,
+        sync,
         coinGeckoReachable,
         utc = DateTime.UtcNow,
     });
@@ -106,25 +116,31 @@ app.MapGet("/health", async (AppDbContext db, ICoinGeckoClient client, bool? api
 app.MapPost("/admin/sync/{job}", async (string job, HttpRequest request, SyncRunner runner,
     IConfiguration configuration, IHostApplicationLifetime lifetime) =>
 {
-    var expected = configuration["Admin:Token"];
+    string? expected = configuration["Admin:Token"];
     if (string.IsNullOrWhiteSpace(expected))
     {
         return Results.NotFound();
     }
 
-    var provided = request.Headers["X-Admin-Token"].ToString();
+    // Constant-time comparison: the response time does not reveal how much of the token matched.
+    string provided = request.Headers["X-Admin-Token"].ToString();
     if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(provided), Encoding.UTF8.GetBytes(expected)))
     {
         return Results.Unauthorized();
     }
 
-    var outcome = await runner.RunNowAsync(job, lifetime.ApplicationStopping);
-    return outcome.Status switch
+    SyncRunOutcome outcome = await runner.RunNowAsync(job, lifetime.ApplicationStopping);
+    if (outcome.Status == SyncRunStatus.UnknownJob)
     {
-        SyncRunStatus.UnknownJob => Results.NotFound(outcome),
-        SyncRunStatus.Busy => Results.Conflict(outcome),
-        _ => Results.Ok(outcome),
-    };
+        return Results.NotFound(outcome);
+    }
+
+    if (outcome.Status == SyncRunStatus.Busy)
+    {
+        return Results.Conflict(outcome);
+    }
+
+    return Results.Ok(outcome);
 });
 
 app.MapControllerRoute(
@@ -136,4 +152,6 @@ await app.RunAsync();
 return 0;
 
 /// <summary>Exposed for integration tests (WebApplicationFactory).</summary>
-public partial class Program;
+public partial class Program
+{
+}

@@ -29,29 +29,41 @@ public static class DatabaseInitializer
     {
         ArgumentNullException.ThrowIfNull(db);
 
-        var databaseFile = DatabaseFile(db.Database.GetConnectionString());
-        var seedCopied = databaseFile is not null && CopySeedIfMissing(databaseFile, seedPath, logger);
+        string? databaseFile = DatabaseFile(db.Database.GetConnectionString());
+        bool seedCopied = false;
+        if (databaseFile != null)
+        {
+            seedCopied = CopySeedIfMissing(databaseFile, seedPath, logger);
+        }
 
-        var connection = db.Database.GetDbConnection();
+        DbConnection connection = db.Database.GetDbConnection();
         string? backup = null;
         bool legacy;
         await db.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
         try
         {
-            var tables = await CountAsync(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';", ct).ConfigureAwait(false);
-            var hasHistory = await CountAsync(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsHistory';", ct).ConfigureAwait(false) > 0;
+            int tables = await CountAsync(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';", ct).ConfigureAwait(false);
+            int historyTables = await CountAsync(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsHistory';", ct).ConfigureAwait(false);
+            bool hasHistory = historyTables > 0;
             legacy = tables > 0 && !hasHistory;
-            var pending = legacy
-                ? new List<string>()
-                : (await db.Database.GetPendingMigrationsAsync(ct).ConfigureAwait(false)).ToList();
 
-            if (databaseFile is not null && tables > 0 && (legacy || pending.Count > 0))
+            List<string> pending = new List<string>();
+            if (!legacy)
+            {
+                IEnumerable<string> pendingMigrations = await db.Database.GetPendingMigrationsAsync(ct).ConfigureAwait(false);
+                pending = pendingMigrations.ToList();
+            }
+
+            if (databaseFile != null && tables > 0 && (legacy || pending.Count > 0))
             {
                 // VACUUM INTO writes a complete, consistent copy (including pages still in the WAL file).
-                backup = BackupPath(databaseFile, legacy ? "legacy" : "pre-" + pending[0]);
-                await ExecuteAsync(connection, $"VACUUM INTO '{backup.Replace("'", "''", StringComparison.Ordinal)}';", ct).ConfigureAwait(false);
-                logger?.LogWarning("Database backed up to {Backup} before {Action}.", backup,
-                    legacy ? "replacing a pre-migrations database" : $"applying {pending.Count} migration(s)");
+                string label = legacy ? "legacy" : "pre-" + pending[0];
+                backup = BackupPath(databaseFile, label);
+                string escapedBackup = backup.Replace("'", "''", StringComparison.Ordinal);
+                await ExecuteAsync(connection, $"VACUUM INTO '{escapedBackup}';", ct).ConfigureAwait(false);
+
+                string action = legacy ? "replacing a pre-migrations database" : $"applying {pending.Count} migration(s)";
+                logger?.LogWarning("Database backed up to {Backup} before {Action}.", backup, action);
             }
         }
         finally
@@ -67,9 +79,11 @@ public static class DatabaseInitializer
             await db.Database.EnsureDeletedAsync(ct).ConfigureAwait(false);
         }
 
-        var before = (await db.Database.GetAppliedMigrationsAsync(ct).ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
+        IEnumerable<string> appliedBefore = await db.Database.GetAppliedMigrationsAsync(ct).ConfigureAwait(false);
+        HashSet<string> before = appliedBefore.ToHashSet(StringComparer.Ordinal);
         await db.Database.MigrateAsync(ct).ConfigureAwait(false);
-        var applied = (await db.Database.GetAppliedMigrationsAsync(ct).ConfigureAwait(false)).Where(m => !before.Contains(m)).ToList();
+        IEnumerable<string> appliedAfter = await db.Database.GetAppliedMigrationsAsync(ct).ConfigureAwait(false);
+        List<string> applied = appliedAfter.Where(m => !before.Contains(m)).ToList();
         if (applied.Count > 0)
         {
             logger?.LogInformation("Applied migrations: {Migrations}", string.Join(", ", applied));
@@ -92,13 +106,18 @@ public static class DatabaseInitializer
     /// <summary>Full path of the SQLite file, or null for an in-memory database.</summary>
     public static string? DatabaseFile(string? connectionString)
     {
-        if (connectionString is null)
+        if (connectionString == null)
         {
             return null;
         }
 
-        var dataSource = new SqliteConnectionStringBuilder(connectionString).DataSource;
-        return string.IsNullOrEmpty(dataSource) || dataSource == ":memory:" ? null : Path.GetFullPath(dataSource);
+        string dataSource = new SqliteConnectionStringBuilder(connectionString).DataSource;
+        if (string.IsNullOrEmpty(dataSource) || dataSource == ":memory:")
+        {
+            return null;
+        }
+
+        return Path.GetFullPath(dataSource);
     }
 
     private static bool CopySeedIfMissing(string databaseFile, string? seedPath, ILogger? logger)
@@ -109,7 +128,7 @@ public static class DatabaseInitializer
             return false;
         }
 
-        var seed = Path.GetFullPath(seedPath);
+        string seed = Path.GetFullPath(seedPath);
         if (!File.Exists(seed))
         {
             return false;
@@ -126,18 +145,21 @@ public static class DatabaseInitializer
     /// <summary>e.g. data/rwaexplorer.pre-20261203175623_InitialCreate-20261204T081500Z.bak.db</summary>
     private static string BackupPath(string databaseFile, string label)
     {
-        var directory = Path.GetDirectoryName(databaseFile)!;
-        var name = Path.GetFileNameWithoutExtension(databaseFile);
-        var stamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+        string directory = Path.GetDirectoryName(databaseFile)!;
+        string name = Path.GetFileNameWithoutExtension(databaseFile);
+        string stamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
         return Path.Combine(directory, $"{name}.{label}-{stamp}.bak.db");
     }
 
-    private static async Task<int> CountAsync(DbConnection connection, string sql, CancellationToken ct) =>
-        Convert.ToInt32(await ExecuteAsync(connection, sql, ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
+    private static async Task<int> CountAsync(DbConnection connection, string sql, CancellationToken ct)
+    {
+        object? result = await ExecuteAsync(connection, sql, ct).ConfigureAwait(false);
+        return Convert.ToInt32(result, CultureInfo.InvariantCulture);
+    }
 
     private static async Task<object?> ExecuteAsync(DbConnection connection, string sql, CancellationToken ct)
     {
-        await using var command = connection.CreateCommand();
+        await using DbCommand command = connection.CreateCommand();
 #pragma warning disable CA2100 // Internal SQL only (PRAGMA / VACUUM INTO cannot be parameterized).
         command.CommandText = sql;
 #pragma warning restore CA2100

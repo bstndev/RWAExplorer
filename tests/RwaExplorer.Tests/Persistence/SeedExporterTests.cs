@@ -7,12 +7,17 @@ namespace RwaExplorer.Tests.Persistence;
 
 public sealed class SeedExporterTests : IDisposable
 {
-    private static readonly DateTime Latest = new(2026, 12, 14, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Latest = new DateTime(2026, 12, 14, 12, 0, 0, DateTimeKind.Utc);
 
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "rwaexplorer-tests", Guid.NewGuid().ToString("N"));
 
-    private AppDbContext Context(string path) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path}").Options);
+    private static AppDbContext Context(string path)
+    {
+        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite($"Data Source={path}")
+            .Options;
+        return new AppDbContext(options);
+    }
 
     public void Dispose()
     {
@@ -24,21 +29,30 @@ public sealed class SeedExporterTests : IDisposable
     }
 
     /// <summary>15-minute snapshots for 10 days, for <paramref name="tokens"/> tokens.</summary>
-    private static List<(int TokenId, DateTime AtUtc)> EveryQuarterHour(int tokens, int days) =>
-        Enumerable.Range(1, tokens)
-            .SelectMany(t => Enumerable.Range(0, (days * 96) + 1).Select(i => (t, Latest.AddMinutes(-15 * i))))
-            .ToList();
+    private static List<(int TokenId, DateTime AtUtc)> EveryQuarterHour(int tokens, int days)
+    {
+        var snapshots = new List<(int TokenId, DateTime AtUtc)>();
+        for (int tokenId = 1; tokenId <= tokens; tokenId++)
+        {
+            for (int i = 0; i <= days * 96; i++)
+            {
+                snapshots.Add((tokenId, Latest.AddMinutes(-15 * i)));
+            }
+        }
+
+        return snapshots;
+    }
 
     [Fact]
     public void Thinning_keeps_15_min_for_48h_then_hourly_until_7_days_then_daily()
     {
-        var snapshots = EveryQuarterHour(tokens: 1, days: 10);
-        var removed = SeedExporter.SnapshotsToRemove(snapshots, Latest).ToHashSet();
-        var kept = snapshots.Where(s => !removed.Contains(s)).Select(s => s.AtUtc).ToList();
+        List<(int TokenId, DateTime AtUtc)> snapshots = EveryQuarterHour(tokens: 1, days: 10);
+        HashSet<(int TokenId, DateTime AtUtc)> removed = SeedExporter.SnapshotsToRemove(snapshots, Latest).ToHashSet();
+        List<DateTime> kept = snapshots.Where(s => !removed.Contains(s)).Select(s => s.AtUtc).ToList();
 
-        var full = kept.Count(at => Latest - at <= TimeSpan.FromHours(48));
-        var hourly = kept.Count(at => Latest - at > TimeSpan.FromHours(48) && Latest - at <= TimeSpan.FromDays(7));
-        var daily = kept.Count(at => Latest - at > TimeSpan.FromDays(7));
+        int full = kept.Count(at => Latest - at <= TimeSpan.FromHours(48));
+        int hourly = kept.Count(at => Latest - at > TimeSpan.FromHours(48) && Latest - at <= TimeSpan.FromDays(7));
+        int daily = kept.Count(at => Latest - at > TimeSpan.FromDays(7));
 
         Assert.Equal((48 * 4) + 1, full);           // every snapshot of the last 48 h
         Assert.InRange(hourly, (5 * 24) - 1, (5 * 24) + 1); // ~1 per hour over 5 days
@@ -49,28 +63,28 @@ public sealed class SeedExporterTests : IDisposable
     [Fact]
     public void Thinning_is_per_token()
     {
-        var snapshots = EveryQuarterHour(tokens: 2, days: 10);
-        var removed = SeedExporter.SnapshotsToRemove(snapshots, Latest);
+        List<(int TokenId, DateTime AtUtc)> snapshots = EveryQuarterHour(tokens: 2, days: 10);
+        List<(int TokenId, DateTime AtUtc)> removed = SeedExporter.SnapshotsToRemove(snapshots, Latest);
 
-        var keptPerToken = snapshots.Except(removed).GroupBy(s => s.TokenId).Select(g => g.Count()).ToList();
+        List<int> keptPerToken = snapshots.Except(removed).GroupBy(s => s.TokenId).Select(g => g.Count()).ToList();
         Assert.Equal(keptPerToken[0], keptPerToken[1]);
     }
 
     [Fact]
     public async Task Export_writes_a_thinned_self_contained_copy_with_an_empty_sync_journal()
     {
-        var sourcePath = Path.Combine(_directory, "data", "rwaexplorer.db");
-        var seedPath = Path.Combine(_directory, "seed", "rwaexplorer.seed.db");
+        string sourcePath = Path.Combine(_directory, "data", "rwaexplorer.db");
+        string seedPath = Path.Combine(_directory, "seed", "rwaexplorer.seed.db");
         int sourceSnapshots;
 
-        await using (var source = Context(sourcePath))
+        await using (AppDbContext source = Context(sourcePath))
         {
             await DatabaseInitializer.InitializeAsync(source);
             source.Rwas.Add(new Rwa { Id = "gold", Name = "Gold", Symbol = "xau" });
             var token = new Token { RwaId = "gold", Chain = Chains.Solana, Address = "Mint", FirstSeenAtUtc = Latest, LastSeenAtUtc = Latest };
             source.Tokens.Add(token);
             await source.SaveChangesAsync();
-            foreach (var (_, at) in EveryQuarterHour(tokens: 1, days: 10))
+            foreach ((int _, DateTime at) in EveryQuarterHour(tokens: 1, days: 10))
             {
                 source.TokenSnapshots.Add(new TokenSnapshot { TokenId = token.Id, AtUtc = at, LiquidityUsd = 1, SolanaSupply = 1 });
             }
@@ -79,7 +93,7 @@ public sealed class SeedExporterTests : IDisposable
             await source.SaveChangesAsync();
             sourceSnapshots = await source.TokenSnapshots.CountAsync();
 
-            var result = await SeedExporter.ExportAsync(source, seedPath);
+            SeedExportResult result = await SeedExporter.ExportAsync(source, seedPath);
 
             Assert.Equal(Latest, result.DataAsOfUtc);
             Assert.Equal(sourceSnapshots, result.SnapshotsKept + result.SnapshotsRemoved);
@@ -89,14 +103,14 @@ public sealed class SeedExporterTests : IDisposable
         }
 
         // Source untouched.
-        await using (var source = Context(sourcePath))
+        await using (AppDbContext source = Context(sourcePath))
         {
             Assert.Equal(sourceSnapshots, await source.TokenSnapshots.CountAsync());
             Assert.Equal(1, await source.SyncStates.CountAsync());
         }
 
         // Seed: thinned, catalog kept, sync journal empty (jobs are due if sync is turned on), rollback journal.
-        await using (var seed = Context(seedPath))
+        await using (AppDbContext seed = Context(seedPath))
         {
             Assert.True(await seed.TokenSnapshots.CountAsync() < sourceSnapshots);
             Assert.Equal(1, await seed.Tokens.CountAsync());
@@ -104,7 +118,7 @@ public sealed class SeedExporterTests : IDisposable
 
             await using var connection = new SqliteConnection($"Data Source={seedPath}");
             await connection.OpenAsync();
-            await using var command = connection.CreateCommand();
+            await using SqliteCommand command = connection.CreateCommand();
             command.CommandText = "PRAGMA journal_mode;";
             Assert.Equal("delete", await command.ExecuteScalarAsync());
         }

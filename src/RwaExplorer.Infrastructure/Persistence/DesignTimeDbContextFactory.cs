@@ -9,6 +9,11 @@ namespace RwaExplorer.Infrastructure.Persistence;
 /// </summary>
 public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 {
-    public AppDbContext CreateDbContext(string[] args) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite("Data Source=design-time.db").Options);
+    public AppDbContext CreateDbContext(string[] args)
+    {
+        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite("Data Source=design-time.db")
+            .Options;
+        return new AppDbContext(options);
+    }
 }

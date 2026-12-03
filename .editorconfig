@@ -4,6 +4,33 @@ root = true
 indent_style = space
 indent_size = 4
 
+# Explicit style, see CODING-STYLE.md. Suggestions only: they guide the IDE and never fail the build.
+csharp_style_expression_bodied_methods = false:suggestion
+csharp_style_expression_bodied_properties = false:suggestion
+csharp_style_expression_bodied_accessors = false:suggestion
+csharp_style_expression_bodied_constructors = false:suggestion
+csharp_style_expression_bodied_operators = false:suggestion
+csharp_style_expression_bodied_indexers = false:suggestion
+csharp_style_expression_bodied_local_functions = false:suggestion
+csharp_style_prefer_switch_expression = false:suggestion
+csharp_style_prefer_pattern_matching = false:suggestion
+csharp_style_pattern_matching_over_as_with_null_check = false:suggestion
+csharp_style_pattern_matching_over_is_with_cast_check = false:suggestion
+csharp_style_prefer_not_pattern = false:suggestion
+csharp_style_prefer_null_check_over_type_check = false:suggestion
+csharp_style_prefer_extended_property_pattern = false:suggestion
+dotnet_style_prefer_is_null_check_over_reference_equality_method = false:suggestion
+csharp_style_implicit_object_creation_when_type_is_apparent = false:suggestion
+dotnet_style_prefer_collection_expression = never:suggestion
+csharp_style_prefer_range_operator = false:suggestion
+csharp_style_prefer_index_operator = false:suggestion
+csharp_style_prefer_primary_constructors = false:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = false:suggestion
+csharp_style_var_for_built_in_types = false:suggestion
+dotnet_style_coalesce_expression = true:suggestion
+dotnet_style_null_propagation = true:suggestion
+
 # EF Core migrations are generated code: analyzers must not block the build on them.
 [**/Migrations/*.cs]
 generated_code = true

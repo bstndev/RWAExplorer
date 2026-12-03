@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using RwaExplorer.Core.Domain;
 using RwaExplorer.Infrastructure.CoinGecko;
 using RwaExplorer.Infrastructure.Persistence;
 using RwaExplorer.Infrastructure.Sync;
@@ -10,8 +11,8 @@ namespace RwaExplorer.Tests.Sync;
 
 public sealed class SyncRunnerTests : IAsyncLifetime
 {
-    private readonly ManualTimeProvider _time = new(new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero));
-    private readonly FakeJob _job = new();
+    private readonly ManualTimeProvider _time = new ManualTimeProvider(new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero));
+    private readonly FakeJob _job = new FakeJob();
     private TestDatabase _database = null!;
     private ServiceProvider _services = null!;
     private SyncRunner _runner = null!;
@@ -21,7 +22,7 @@ public sealed class SyncRunnerTests : IAsyncLifetime
         _database = await TestDatabase.CreateAsync();
         _services = new ServiceCollection()
             .AddDbContext<AppDbContext>(o => o.UseSqlite(_database.Connection))
-            .AddScoped<ISyncJob>(_ => _job)
+            .AddScoped<ISyncJob>(provider => _job)
             .BuildServiceProvider();
         _runner = new SyncRunner(
             _services.GetRequiredService<IServiceScopeFactory>(),
@@ -41,7 +42,7 @@ public sealed class SyncRunnerTests : IAsyncLifetime
     [Fact]
     public async Task A_job_that_never_ran_is_due()
     {
-        var outcome = await _runner.RunIfDueAsync("fake", default);
+        SyncRunOutcome outcome = await _runner.RunIfDueAsync("fake", default);
 
         Assert.Equal(SyncRunStatus.Succeeded, outcome.Status);
         Assert.Equal(1, _job.Runs);
@@ -53,7 +54,7 @@ public sealed class SyncRunnerTests : IAsyncLifetime
         await _runner.RunIfDueAsync("fake", default);
         _time.Advance(TimeSpan.FromMinutes(14));
 
-        var outcome = await _runner.RunIfDueAsync("fake", default);
+        SyncRunOutcome outcome = await _runner.RunIfDueAsync("fake", default);
 
         Assert.Equal(SyncRunStatus.NotDue, outcome.Status);
         Assert.Equal(_time.Now.UtcDateTime.AddMinutes(1), outcome.NextDueUtc);
@@ -84,12 +85,12 @@ public sealed class SyncRunnerTests : IAsyncLifetime
     {
         _job.Behaviour = () => throw new CoinGeckoException("API down");
 
-        var failed = await _runner.RunIfDueAsync("fake", default);
+        SyncRunOutcome failed = await _runner.RunIfDueAsync("fake", default);
         _time.Advance(TimeSpan.FromMinutes(10));
-        var tooEarly = await _runner.RunIfDueAsync("fake", default);
+        SyncRunOutcome tooEarly = await _runner.RunIfDueAsync("fake", default);
         _time.Advance(TimeSpan.FromMinutes(5));
         _job.Behaviour = () => new SyncJobResult(3, "recovered");
-        var retried = await _runner.RunIfDueAsync("fake", default);
+        SyncRunOutcome retried = await _runner.RunIfDueAsync("fake", default);
 
         Assert.Equal(SyncRunStatus.Failed, failed.Status);
         Assert.Equal("API down", failed.Message);
@@ -97,8 +98,8 @@ public sealed class SyncRunnerTests : IAsyncLifetime
         Assert.Equal(SyncRunStatus.Succeeded, retried.Status);
         Assert.Equal(2, _job.Runs);
 
-        await using var db = _database.NewContext();
-        var state = await db.SyncStates.SingleAsync();
+        await using AppDbContext db = _database.NewContext();
+        SyncState state = await db.SyncStates.SingleAsync();
         Assert.NotNull(state.LastFailedAtUtc);
         Assert.Equal(_time.Now.UtcDateTime, state.LastSucceededAtUtc);
         Assert.Equal(3, state.LastItemCount);
@@ -110,8 +111,8 @@ public sealed class SyncRunnerTests : IAsyncLifetime
     {
         _job.Behaviour = () => SyncJobResult.NotReady("no catalog yet");
 
-        var first = await _runner.RunIfDueAsync("fake", default);
-        var second = await _runner.RunIfDueAsync("fake", default);
+        SyncRunOutcome first = await _runner.RunIfDueAsync("fake", default);
+        SyncRunOutcome second = await _runner.RunIfDueAsync("fake", default);
 
         Assert.Equal(SyncRunStatus.NotReady, first.Status);
         Assert.Equal(SyncRunStatus.NotReady, second.Status); // still due: runs as soon as the catalog exists

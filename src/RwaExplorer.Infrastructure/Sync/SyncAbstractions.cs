@@ -44,7 +44,10 @@ public interface ISyncJob
 /// <param name="Completed">False when the job could not do its work yet (e.g. no catalog): not recorded as a success.</param>
 public sealed record SyncJobResult(int ItemCount, string? Message = null, bool Completed = true)
 {
-    public static SyncJobResult NotReady(string message) => new(0, message, Completed: false);
+    public static SyncJobResult NotReady(string message)
+    {
+        return new SyncJobResult(0, message, Completed: false);
+    }
 }
 
 public enum SyncRunStatus

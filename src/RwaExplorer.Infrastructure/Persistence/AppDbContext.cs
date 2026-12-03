@@ -4,20 +4,25 @@ using RwaExplorer.Core.Domain;
 namespace RwaExplorer.Infrastructure.Persistence;
 
 /// <summary>
-/// SQLite cache of CoinGecko data and our own snapshots. Fully rebuildable from the API,
-/// so the schema is created with EnsureCreated (no migrations during the hackathon).
+/// SQLite cache of CoinGecko data and our own snapshots. The schema is managed by EF Core migrations
+/// (see <see cref="DatabaseInitializer"/>).
 /// Portable types only: double for metrics, DateTime in UTC, enums stored as strings.
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext : DbContext
 {
-    public DbSet<Issuer> Issuers => Set<Issuer>();
-    public DbSet<Rwa> Rwas => Set<Rwa>();
-    public DbSet<Token> Tokens => Set<Token>();
-    public DbSet<TokenSnapshot> TokenSnapshots => Set<TokenSnapshot>();
-    public DbSet<TokenDepth> TokenDepths => Set<TokenDepth>();
-    public DbSet<DailyMetric> DailyMetrics => Set<DailyMetric>();
-    public DbSet<PulseReport> PulseReports => Set<PulseReport>();
-    public DbSet<SyncState> SyncStates => Set<SyncState>();
+    public AppDbContext(DbContextOptions<AppDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<Issuer> Issuers { get { return Set<Issuer>(); } }
+    public DbSet<Rwa> Rwas { get { return Set<Rwa>(); } }
+    public DbSet<Token> Tokens { get { return Set<Token>(); } }
+    public DbSet<TokenSnapshot> TokenSnapshots { get { return Set<TokenSnapshot>(); } }
+    public DbSet<TokenDepth> TokenDepths { get { return Set<TokenDepth>(); } }
+    public DbSet<DailyMetric> DailyMetrics { get { return Set<DailyMetric>(); } }
+    public DbSet<PulseReport> PulseReports { get { return Set<PulseReport>(); } }
+    public DbSet<SyncState> SyncStates { get { return Set<SyncState>(); } }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

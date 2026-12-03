@@ -13,26 +13,50 @@ namespace RwaExplorer.Infrastructure.Sync;
 /// liquidity and volume, CoinGecko reference price and global market cap → valuation + liquidity class →
 /// a <see cref="TokenSnapshot"/>. Cost: ~5–8 calls per run.
 /// </summary>
-public sealed class MarketSyncJob(
-    ICoinGeckoClient client,
-    AppDbContext db,
-    IOptions<SyncOptions> options,
-    IOptions<CoinGeckoOptions> coinGeckoOptions,
-    TimeProvider time,
-    ILogger<MarketSyncJob> logger) : ISyncJob
+public sealed class MarketSyncJob : ISyncJob
 {
     public const string JobName = "market";
 
-    public string Name => JobName;
+    private readonly ICoinGeckoClient _client;
+    private readonly AppDbContext _db;
+    private readonly IOptions<SyncOptions> _options;
+    private readonly IOptions<CoinGeckoOptions> _coinGeckoOptions;
+    private readonly TimeProvider _time;
+    private readonly ILogger<MarketSyncJob> _logger;
 
-    public TimeSpan Interval => TimeSpan.FromMinutes(options.Value.MarketIntervalMinutes);
+    public MarketSyncJob(
+        ICoinGeckoClient client,
+        AppDbContext db,
+        IOptions<SyncOptions> options,
+        IOptions<CoinGeckoOptions> coinGeckoOptions,
+        TimeProvider time,
+        ILogger<MarketSyncJob> logger)
+    {
+        _client = client;
+        _db = db;
+        _options = options;
+        _coinGeckoOptions = coinGeckoOptions;
+        _time = time;
+        _logger = logger;
+    }
+
+    public string Name
+    {
+        get { return JobName; }
+    }
+
+    public TimeSpan Interval
+    {
+        get { return TimeSpan.FromMinutes(_options.Value.MarketIntervalMinutes); }
+    }
 
     public async Task<SyncJobResult> RunAsync(CancellationToken ct)
     {
-        var now = time.GetUtcNow().UtcDateTime;
-        var cutoff = now.AddDays(-options.Value.TokenStaleDays);
+        DateTime now = _time.GetUtcNow().UtcDateTime;
+        DateTime cutoff = now.AddDays(-_options.Value.TokenStaleDays);
 
-        var tokens = await db.Tokens.AsNoTracking()
+        // Anonymous type: "var" is required here.
+        var tokens = await _db.Tokens.AsNoTracking()
             .Where(t => t.Chain == Chains.Solana && t.LastSeenAtUtc >= cutoff)
             .Select(t => new { t.Id, t.Address, t.CoinGeckoCoinId, t.RwaId })
             .ToListAsync(ct).ConfigureAwait(false);
@@ -44,12 +68,14 @@ public sealed class MarketSyncJob(
 
         // 1. Onchain data per mint (supply, DEX price, liquidity, volume)
         var onchain = new Dictionary<string, OnchainTokenDto>(StringComparer.Ordinal);
-        var failedBatches = 0;
-        foreach (var batch in tokens.Select(t => t.Address).Distinct().Chunk(coinGeckoOptions.Value.OnchainBatchSize))
+        int failedBatches = 0;
+        IEnumerable<string[]> mintBatches = tokens.Select(t => t.Address).Distinct().Chunk(_coinGeckoOptions.Value.OnchainBatchSize);
+        foreach (string[] batch in mintBatches)
         {
             try
             {
-                foreach (var dto in await client.GetSolanaTokensAsync(batch, ct).ConfigureAwait(false))
+                IReadOnlyList<OnchainTokenDto> dtos = await _client.GetSolanaTokensAsync(batch, ct).ConfigureAwait(false);
+                foreach (OnchainTokenDto dto in dtos)
                 {
                     onchain[dto.Address] = dto;
                 }
@@ -57,7 +83,7 @@ public sealed class MarketSyncJob(
             catch (CoinGeckoException ex)
             {
                 failedBatches++;
-                logger.LogWarning("Market: onchain batch failed: {Error}", ex.Message);
+                _logger.LogWarning("Market: onchain batch failed: {Error}", ex.Message);
             }
         }
 
@@ -68,62 +94,75 @@ public sealed class MarketSyncJob(
 
         // 2. Reference prices and global market caps (CoinGecko coins)
         var coins = new Dictionary<string, CoinMarketDto>(StringComparer.Ordinal);
-        foreach (var batch in tokens.Select(t => t.CoinGeckoCoinId).OfType<string>().Distinct().Chunk(250))
+        IEnumerable<string[]> coinBatches = tokens.Select(t => t.CoinGeckoCoinId).OfType<string>().Distinct().Chunk(250);
+        foreach (string[] batch in coinBatches)
         {
             try
             {
-                foreach (var coin in await client.GetCoinMarketsAsync(batch, ct).ConfigureAwait(false))
+                IReadOnlyList<CoinMarketDto> markets = await _client.GetCoinMarketsAsync(batch, ct).ConfigureAwait(false);
+                foreach (CoinMarketDto coin in markets)
                 {
                     coins[coin.Id] = coin;
                 }
             }
             catch (CoinGeckoException ex)
             {
-                logger.LogWarning("Market: coins/markets batch failed: {Error}", ex.Message);
+                _logger.LogWarning("Market: coins/markets batch failed: {Error}", ex.Message);
             }
         }
 
         // 3. Fallback reference: aggregated tokenized price of the RWA, only where the coin price is missing
         var rwaPrices = new Dictionary<string, double?>(StringComparer.Ordinal);
-        var needRwaPrice = tokens
-            .Where(t => t.CoinGeckoCoinId is null || coins.GetValueOrDefault(t.CoinGeckoCoinId)?.CurrentPrice is not > 0)
-            .Select(t => t.RwaId).Distinct().Take(250).ToList();
+        List<string> needRwaPrice = tokens
+            .Where(t => !HasCoinPrice(coins, t.CoinGeckoCoinId))
+            .Select(t => t.RwaId)
+            .Distinct()
+            .Take(250)
+            .ToList();
         if (needRwaPrice.Count > 0)
         {
             try
             {
-                foreach (var market in await client.GetRwaMarketsByIdsAsync(needRwaPrice, ct).ConfigureAwait(false))
+                IReadOnlyList<RwaMarketDto> markets = await _client.GetRwaMarketsByIdsAsync(needRwaPrice, ct).ConfigureAwait(false);
+                foreach (RwaMarketDto market in markets)
                 {
                     rwaPrices[market.Id] = market.TokenizedMarketData?.CurrentPrice;
                 }
             }
             catch (CoinGeckoException ex)
             {
-                logger.LogWarning("Market: rwas/markets fallback failed: {Error}", ex.Message);
+                _logger.LogWarning("Market: rwas/markets fallback failed: {Error}", ex.Message);
             }
         }
 
-        // 4. Valuation + liquidity class → snapshot. Never write an empty snapshot (T3.5).
-        int written = 0, skipped = 0;
+        // 4. Valuation + liquidity class → snapshot. Never write an empty snapshot.
+        int written = 0;
+        int skipped = 0;
         foreach (var token in tokens)
         {
-            if (!onchain.TryGetValue(token.Address, out var o))
+            if (!onchain.TryGetValue(token.Address, out OnchainTokenDto? o))
             {
                 skipped++;
                 continue;
             }
 
-            var coin = token.CoinGeckoCoinId is null ? null : coins.GetValueOrDefault(token.CoinGeckoCoinId);
-            var valuation = ValuationService.Value(new ValuationInput(
+            CoinMarketDto? coin = null;
+            if (token.CoinGeckoCoinId != null)
+            {
+                coin = coins.GetValueOrDefault(token.CoinGeckoCoinId);
+            }
+
+            var input = new ValuationInput(
                 SolanaSupply: o.NormalizedTotalSupply,
                 OnchainPriceUsd: o.PriceUsd,
                 LiquidityUsd: o.TotalReserveInUsd,
                 CoinPriceUsd: coin?.CurrentPrice,
                 CoinMarketCapUsd: coin?.MarketCap,
-                RwaPriceUsd: rwaPrices.GetValueOrDefault(token.RwaId)));
-            var liquidity = LiquidityClassifier.Classify(o.TotalReserveInUsd, o.VolumeUsd?.H24, valuation.TrustedValueUsd);
+                RwaPriceUsd: rwaPrices.GetValueOrDefault(token.RwaId));
+            ValuationResult valuation = ValuationService.Value(input);
+            LiquidityAssessment liquidity = LiquidityClassifier.Classify(o.TotalReserveInUsd, o.VolumeUsd?.H24, valuation.TrustedValueUsd);
 
-            db.TokenSnapshots.Add(new TokenSnapshot
+            _db.TokenSnapshots.Add(new TokenSnapshot
             {
                 TokenId = token.Id,
                 AtUtc = now,
@@ -144,8 +183,25 @@ public sealed class MarketSyncJob(
             written++;
         }
 
-        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await _db.SaveChangesAsync(ct).ConfigureAwait(false);
         return new SyncJobResult(written,
             $"{written} snapshots; {skipped} tokens without onchain data; {failedBatches} failed onchain batches.");
+    }
+
+    /// <summary>True when CoinGecko returned a positive price for the token's coin.</summary>
+    private static bool HasCoinPrice(Dictionary<string, CoinMarketDto> coins, string? coinId)
+    {
+        if (coinId == null)
+        {
+            return false;
+        }
+
+        CoinMarketDto? coin = coins.GetValueOrDefault(coinId);
+        if (coin == null || coin.CurrentPrice == null)
+        {
+            return false;
+        }
+
+        return coin.CurrentPrice.Value > 0;
     }
 }

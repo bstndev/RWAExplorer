@@ -16,7 +16,7 @@ public class LiquidityClassifierTests
     [InlineData("MKS PAMP gold", 705_720, 23_200, 3_050_000, LiquidityClass.Tradable, LiquidityReason.Tradable)]
     public void Classifies_real_poc_cases(string token, double liquidity, double volume, double value, LiquidityClass expected, LiquidityReason reason)
     {
-        var result = LiquidityClassifier.Classify(liquidity, volume, value);
+        LiquidityAssessment result = LiquidityClassifier.Classify(liquidity, volume, value);
 
         Assert.True(expected == result.Class, $"{token}: expected {expected}, got {result.Class} ({result.Reason})");
         Assert.Equal(reason, result.Reason);
@@ -25,7 +25,7 @@ public class LiquidityClassifierTests
     [Fact]
     public void No_pool_is_no_data()
     {
-        var result = LiquidityClassifier.Classify(null, null, 7_130_000);
+        LiquidityAssessment result = LiquidityClassifier.Classify(null, null, 7_130_000);
 
         Assert.Equal(LiquidityClass.NoData, result.Class);
         Assert.Equal(LiquidityReason.NoPool, result.Reason);
@@ -35,13 +35,15 @@ public class LiquidityClassifierTests
     [Theory]
     [InlineData(-1)]
     [InlineData(double.NaN)]
-    public void Invalid_liquidity_is_no_data(double liquidity) =>
+    public void Invalid_liquidity_is_no_data(double liquidity)
+    {
         Assert.Equal(LiquidityClass.NoData, LiquidityClassifier.Classify(liquidity, 10_000, 1_000_000).Class);
+    }
 
     [Fact]
     public void Missing_volume_counts_as_zero()
     {
-        var result = LiquidityClassifier.Classify(500_000, null, 1_000_000);
+        LiquidityAssessment result = LiquidityClassifier.Classify(500_000, null, 1_000_000);
 
         Assert.Equal(LiquidityClass.Illiquid, result.Class);
         Assert.Equal(LiquidityReason.LowVolume, result.Reason);
@@ -51,7 +53,7 @@ public class LiquidityClassifierTests
     public void Thresholds_are_inclusive()
     {
         // Exactly $50k liquidity, exactly 2 % of value, exactly $1k volume → Tradable.
-        var result = LiquidityClassifier.Classify(50_000, 1_000, 2_500_000);
+        LiquidityAssessment result = LiquidityClassifier.Classify(50_000, 1_000, 2_500_000);
 
         Assert.Equal(LiquidityClass.Tradable, result.Class);
         Assert.Equal(0.02, result.Ratio!.Value, 10);
@@ -69,7 +71,7 @@ public class LiquidityClassifierTests
     [Fact]
     public void Unknown_value_is_judged_on_absolute_liquidity_only()
     {
-        var result = LiquidityClassifier.Classify(200_000, 50_000, null);
+        LiquidityAssessment result = LiquidityClassifier.Classify(200_000, 50_000, null);
 
         Assert.Equal(LiquidityClass.Tradable, result.Class);
         Assert.Equal(LiquidityReason.TradableRatioUnknown, result.Reason);
@@ -85,7 +87,7 @@ public class LiquidityClassifierTests
     [Fact]
     public void Ratio_is_reported_even_when_illiquid()
     {
-        var result = LiquidityClassifier.Classify(1_000, 0, 100_000);
+        LiquidityAssessment result = LiquidityClassifier.Classify(1_000, 0, 100_000);
 
         Assert.Equal(0.01, result.Ratio!.Value, 10);
     }

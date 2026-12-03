@@ -8,26 +8,45 @@ namespace RwaExplorer.Tests;
 /// <summary>Real CoinGecko responses captured during the data POC (Dec 2026), trimmed.</summary>
 internal static class Fixtures
 {
-    public static string Read(string name) =>
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    public static string Read(string name)
+    {
+        return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    }
 
-    public static T Deserialize<T>(string name) =>
-        JsonSerializer.Deserialize<T>(Read(name), CoinGeckoJson.Options)
-        ?? throw new InvalidOperationException($"Fixture {name} deserialized to null");
+    public static T Deserialize<T>(string name)
+    {
+        T? value = JsonSerializer.Deserialize<T>(Read(name), CoinGeckoJson.Options);
+        if (value == null)
+        {
+            throw new InvalidOperationException($"Fixture {name} deserialized to null");
+        }
+
+        return value;
+    }
 }
 
 /// <summary>HttpMessageHandler that records requests and replies with a canned response.</summary>
-internal sealed class StubHandler(HttpStatusCode status = HttpStatusCode.OK, string body = "[]") : HttpMessageHandler
+internal sealed class StubHandler : HttpMessageHandler
 {
-    public List<HttpRequestMessage> Requests { get; } = [];
+    private readonly HttpStatusCode _status;
+    private readonly string _body;
+
+    public StubHandler(HttpStatusCode status = HttpStatusCode.OK, string body = "[]")
+    {
+        _status = status;
+        _body = body;
+    }
+
+    public List<HttpRequestMessage> Requests { get; } = new List<HttpRequestMessage>();
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests.Add(request);
-        return Task.FromResult(new HttpResponseMessage(status)
+        var response = new HttpResponseMessage(_status)
         {
-            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
-        });
+            Content = new StringContent(_body, System.Text.Encoding.UTF8, "application/json"),
+        };
+        return Task.FromResult(response);
     }
 }
 
@@ -37,7 +56,8 @@ internal static class ClientFactory
         CoinGeckoPlan plan, HttpStatusCode status = HttpStatusCode.OK, string body = "[]", string? apiKey = "test-key")
     {
         var handler = new StubHandler(status, body);
-        var options = Options.Create(new CoinGeckoOptions { Plan = plan, ApiKey = apiKey });
-        return (new CoinGeckoClient(new HttpClient(handler), options), handler);
+        IOptions<CoinGeckoOptions> options = Options.Create(new CoinGeckoOptions { Plan = plan, ApiKey = apiKey });
+        var client = new CoinGeckoClient(new HttpClient(handler), options);
+        return (client, handler);
     }
 }

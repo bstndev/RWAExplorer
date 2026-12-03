@@ -47,7 +47,11 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
         _http = http;
         _options = options.Value;
 
-        _http.BaseAddress ??= _options.EffectiveBaseUrl;
+        if (_http.BaseAddress == null)
+        {
+            _http.BaseAddress = _options.EffectiveBaseUrl;
+        }
+
         // The resilience handler enforces per-attempt and total timeouts; this is only an outer safety net.
         _http.Timeout = TimeSpan.FromSeconds((_options.TimeoutSeconds * 4) + 10);
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -58,27 +62,37 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
         }
     }
 
-    public CoinGeckoPlan Plan => _options.Plan;
+    public CoinGeckoPlan Plan
+    {
+        get { return _options.Plan; }
+    }
 
     public async Task<bool> PingAsync(CancellationToken ct = default)
     {
-        using var response = await _http.GetAsync(new Uri("ping", UriKind.Relative), ct).ConfigureAwait(false);
+        using HttpResponseMessage response = await _http.GetAsync(new Uri("ping", UriKind.Relative), ct).ConfigureAwait(false);
         return response.IsSuccessStatusCode;
     }
 
-    public async Task<IReadOnlyList<RwaIssuerDto>> GetRwaIssuersAsync(CancellationToken ct = default) =>
-        await GetAsync<List<RwaIssuerDto>>("rwas/issuers/list", ct).ConfigureAwait(false) ?? [];
+    public async Task<IReadOnlyList<RwaIssuerDto>> GetRwaIssuersAsync(CancellationToken ct = default)
+    {
+        List<RwaIssuerDto>? issuers = await GetAsync<List<RwaIssuerDto>>("rwas/issuers/list", ct).ConfigureAwait(false);
+        return issuers ?? new List<RwaIssuerDto>();
+    }
 
-    public async Task<IReadOnlyList<RwaListItemDto>> GetRwaListAsync(CancellationToken ct = default) =>
-        await GetAsync<List<RwaListItemDto>>("rwas/list", ct).ConfigureAwait(false) ?? [];
+    public async Task<IReadOnlyList<RwaListItemDto>> GetRwaListAsync(CancellationToken ct = default)
+    {
+        List<RwaListItemDto>? rwas = await GetAsync<List<RwaListItemDto>>("rwas/list", ct).ConfigureAwait(false);
+        return rwas ?? new List<RwaListItemDto>();
+    }
 
     public async Task<IReadOnlyList<RwaMarketDto>> GetRwaMarketsAsync(int page, int perPage = 250, CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(perPage, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(perPage, 250);
-        return await GetAsync<List<RwaMarketDto>>(
-            Invariant($"rwas/markets?per_page={perPage}&page={page}"), ct).ConfigureAwait(false) ?? [];
+        List<RwaMarketDto>? markets = await GetAsync<List<RwaMarketDto>>(
+            Invariant($"rwas/markets?per_page={perPage}&page={page}"), ct).ConfigureAwait(false);
+        return markets ?? new List<RwaMarketDto>();
     }
 
     public async Task<IReadOnlyList<RwaMarketDto>> GetRwaMarketsByIdsAsync(IReadOnlyCollection<string> rwaIds, CancellationToken ct = default)
@@ -86,22 +100,27 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
         ArgumentNullException.ThrowIfNull(rwaIds);
         if (rwaIds.Count == 0)
         {
-            return [];
+            return new List<RwaMarketDto>();
         }
 
         ArgumentOutOfRangeException.ThrowIfGreaterThan(rwaIds.Count, 250, nameof(rwaIds));
-        return await GetAsync<List<RwaMarketDto>>(
-            $"rwas/markets?per_page=250&ids={string.Join(',', rwaIds.Select(Escape))}", ct).ConfigureAwait(false) ?? [];
+        string ids = string.Join(',', rwaIds.Select(Escape));
+        List<RwaMarketDto>? markets = await GetAsync<List<RwaMarketDto>>(
+            $"rwas/markets?per_page=250&ids={ids}", ct).ConfigureAwait(false);
+        return markets ?? new List<RwaMarketDto>();
     }
 
-    public Task<RwaDetailDto?> GetRwaAsync(string rwaId, CancellationToken ct = default) =>
-        GetAsync<RwaDetailDto>($"rwas/{Escape(rwaId)}?tokens=true", ct);
+    public Task<RwaDetailDto?> GetRwaAsync(string rwaId, CancellationToken ct = default)
+    {
+        return GetAsync<RwaDetailDto>($"rwas/{Escape(rwaId)}?tokens=true", ct);
+    }
 
     public Task<RwaTickersDto?> GetRwaTickersAsync(string rwaId, bool depth = true, CancellationToken ct = default)
     {
         RequirePro("rwas/{id}/tickers");
+        string depthValue = depth ? "true" : "false";
         return GetAsync<RwaTickersDto>(
-            $"rwas/{Escape(rwaId)}/tickers?depth={(depth ? "true" : "false")}&dex_pair_format=contract_address", ct);
+            $"rwas/{Escape(rwaId)}/tickers?depth={depthValue}&dex_pair_format=contract_address", ct);
     }
 
     public async Task<IReadOnlyList<CoinMarketDto>> GetCoinMarketsAsync(IReadOnlyCollection<string> coinIds, CancellationToken ct = default)
@@ -109,13 +128,14 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
         ArgumentNullException.ThrowIfNull(coinIds);
         if (coinIds.Count == 0)
         {
-            return [];
+            return new List<CoinMarketDto>();
         }
 
         ArgumentOutOfRangeException.ThrowIfGreaterThan(coinIds.Count, 250, nameof(coinIds));
-        var ids = string.Join(',', coinIds.Select(Escape));
-        return await GetAsync<List<CoinMarketDto>>(
-            $"coins/markets?vs_currency=usd&per_page=250&ids={ids}", ct).ConfigureAwait(false) ?? [];
+        string ids = string.Join(',', coinIds.Select(Escape));
+        List<CoinMarketDto>? markets = await GetAsync<List<CoinMarketDto>>(
+            $"coins/markets?vs_currency=usd&per_page=250&ids={ids}", ct).ConfigureAwait(false);
+        return markets ?? new List<CoinMarketDto>();
     }
 
     public Task<MarketChartDto?> GetCoinMarketChartAsync(string coinId, int days, CancellationToken ct = default)
@@ -129,18 +149,19 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
         ArgumentNullException.ThrowIfNull(mints);
         if (mints.Count == 0)
         {
-            return [];
+            return new List<OnchainTokenDto>();
         }
 
         ArgumentOutOfRangeException.ThrowIfGreaterThan(mints.Count, _options.OnchainBatchSize, nameof(mints));
-        var envelope = await GetAsync<OnchainEnvelope<OnchainTokenDto>>(
-            $"onchain/networks/solana/tokens/multi/{string.Join(',', mints.Select(Escape))}", ct).ConfigureAwait(false);
+        string addresses = string.Join(',', mints.Select(Escape));
+        OnchainEnvelope<OnchainTokenDto>? envelope = await GetAsync<OnchainEnvelope<OnchainTokenDto>>(
+            $"onchain/networks/solana/tokens/multi/{addresses}", ct).ConfigureAwait(false);
         return Attributes(envelope);
     }
 
     public async Task<IReadOnlyList<OnchainPoolDto>> GetSolanaTokenPoolsAsync(string mint, CancellationToken ct = default)
     {
-        var envelope = await GetAsync<OnchainEnvelope<OnchainPoolDto>>(
+        OnchainEnvelope<OnchainPoolDto>? envelope = await GetAsync<OnchainEnvelope<OnchainPoolDto>>(
             $"onchain/networks/solana/tokens/{Escape(mint)}/pools", ct).ConfigureAwait(false);
         return Attributes(envelope);
     }
@@ -149,7 +170,7 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
     {
         RequirePro("onchain/wallets/{address}/balances");
         ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
-        var envelope = await GetAsync<WalletBalancesEnvelope>(
+        WalletBalancesEnvelope? envelope = await GetAsync<WalletBalancesEnvelope>(
             Invariant($"onchain/wallets/{Escape(walletAddress)}/balances?networks=solana&per_page=100&page={page}"), ct).ConfigureAwait(false);
         return envelope?.Data?.Attributes;
     }
@@ -158,7 +179,7 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
 
     private async Task<T?> GetAsync<T>(string relativeUrl, CancellationToken ct)
     {
-        using var response = await _http.GetAsync(new Uri(relativeUrl, UriKind.Relative), ct).ConfigureAwait(false);
+        using HttpResponseMessage response = await _http.GetAsync(new Uri(relativeUrl, UriKind.Relative), ct).ConfigureAwait(false);
         if (response.IsSuccessStatusCode)
         {
             return await response.Content.ReadFromJsonAsync<T>(CoinGeckoJson.Options, ct).ConfigureAwait(false);
@@ -169,8 +190,8 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
             return default;
         }
 
-        var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        var endpoint = relativeUrl.Split('?')[0];
+        string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        string endpoint = relativeUrl.Split('?')[0];
         if (body.Contains(PlanRestrictedErrorCode, StringComparison.Ordinal))
         {
             throw new PlanRestrictedException(endpoint, _options.Plan, response.StatusCode);
@@ -189,12 +210,33 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
         }
     }
 
-    private static List<T> Attributes<T>(OnchainEnvelope<T>? envelope) =>
-        envelope?.Data?.Select(d => d.Attributes).OfType<T>().ToList() ?? [];
+    private static List<T> Attributes<T>(OnchainEnvelope<T>? envelope)
+    {
+        if (envelope == null || envelope.Data == null)
+        {
+            return new List<T>();
+        }
 
-    private static string Escape(string value) => Uri.EscapeDataString(value);
+        return envelope.Data.Select(d => d.Attributes).OfType<T>().ToList();
+    }
 
-    private static string Invariant(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
+    private static string Escape(string value)
+    {
+        return Uri.EscapeDataString(value);
+    }
 
-    private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max] + "…";
+    private static string Invariant(FormattableString value)
+    {
+        return value.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static string Truncate(string value, int max)
+    {
+        if (value.Length <= max)
+        {
+            return value;
+        }
+
+        return string.Concat(value.AsSpan(0, max), "…");
+    }
 }

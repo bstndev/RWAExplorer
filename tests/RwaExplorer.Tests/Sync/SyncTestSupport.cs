@@ -7,19 +7,33 @@ using RwaExplorer.Infrastructure.Sync;
 namespace RwaExplorer.Tests.Sync;
 
 /// <summary>Clock the tests can move forward.</summary>
-internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
+internal sealed class ManualTimeProvider : TimeProvider
 {
-    public DateTimeOffset Now { get; set; } = start;
+    public ManualTimeProvider(DateTimeOffset start)
+    {
+        Now = start;
+    }
 
-    public override DateTimeOffset GetUtcNow() => Now;
+    public DateTimeOffset Now { get; set; }
 
-    public void Advance(TimeSpan delta) => Now += delta;
+    public override DateTimeOffset GetUtcNow()
+    {
+        return Now;
+    }
+
+    public void Advance(TimeSpan delta)
+    {
+        Now += delta;
+    }
 }
 
 /// <summary>In-memory SQLite database shared by several DbContext instances (same provider as production).</summary>
 internal sealed class TestDatabase : IAsyncDisposable
 {
-    private TestDatabase(SqliteConnection connection) => Connection = connection;
+    private TestDatabase(SqliteConnection connection)
+    {
+        Connection = connection;
+    }
 
     public SqliteConnection Connection { get; }
 
@@ -28,16 +42,25 @@ internal sealed class TestDatabase : IAsyncDisposable
         var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         var database = new TestDatabase(connection);
-        await using var db = database.NewContext();
+        await using AppDbContext db = database.NewContext();
         await DatabaseInitializer.InitializeAsync(db);
         return database;
     }
 
-    public DbContextOptions<AppDbContext> Options => new DbContextOptionsBuilder<AppDbContext>().UseSqlite(Connection).Options;
+    public DbContextOptions<AppDbContext> Options
+    {
+        get { return new DbContextOptionsBuilder<AppDbContext>().UseSqlite(Connection).Options; }
+    }
 
-    public AppDbContext NewContext() => new(Options);
+    public AppDbContext NewContext()
+    {
+        return new AppDbContext(Options);
+    }
 
-    public ValueTask DisposeAsync() => Connection.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        return Connection.DisposeAsync();
+    }
 }
 
 /// <summary>Fake CoinGecko client serving the real POC payloads (fixtures). Counts calls per endpoint.</summary>
@@ -53,34 +76,61 @@ internal sealed class FakeCoinGeckoClient : ICoinGeckoClient
 
     public List<RwaMarketDto> Markets { get; } = Fixtures.Deserialize<List<RwaMarketDto>>("rwas-markets.json");
 
-    public Dictionary<string, RwaDetailDto> Details { get; } = new()
+    public Dictionary<string, RwaDetailDto> Details { get; } = new Dictionary<string, RwaDetailDto>
     {
         ["nvidia"] = Fixtures.Deserialize<RwaDetailDto>("rwas-nvidia-tokens.json"),
         ["gold"] = Fixtures.Deserialize<RwaDetailDto>("rwas-gold-tokens.json"),
     };
 
-    public HashSet<string> FailingRwaIds { get; } = [];
+    public HashSet<string> FailingRwaIds { get; } = new HashSet<string>();
 
     public bool FailOnchain { get; set; }
 
     /// <summary>Mints the onchain endpoint "does not know" (simulates a token missing from tokens/multi).</summary>
-    public HashSet<string> MissingOnchain { get; } = [];
+    public HashSet<string> MissingOnchain { get; } = new HashSet<string>();
 
-    public Dictionary<string, int> Calls { get; } = [];
+    public Dictionary<string, int> Calls { get; } = new Dictionary<string, int>();
 
-    public Task<bool> PingAsync(CancellationToken ct = default) => Task.FromResult(true);
+    /// <summary>Price/market cap history served per coin (null → unknown coin).</summary>
+    public Func<string, int, MarketChartDto?> Charts { get; set; } = (coinId, days) => null;
 
-    public Task<IReadOnlyList<RwaIssuerDto>> GetRwaIssuersAsync(CancellationToken ct = default) =>
-        Count("issuers", (IReadOnlyList<RwaIssuerDto>)Fixtures.Deserialize<List<RwaIssuerDto>>("rwas-issuers-list.json"));
+    public HashSet<string> FailingCharts { get; } = new HashSet<string>();
 
-    public Task<IReadOnlyList<RwaListItemDto>> GetRwaListAsync(CancellationToken ct = default) =>
-        Count("list", (IReadOnlyList<RwaListItemDto>)[]);
+    public List<(string CoinId, int Days)> ChartCalls { get; } = new List<(string CoinId, int Days)>();
 
-    public Task<IReadOnlyList<RwaMarketDto>> GetRwaMarketsAsync(int page, int perPage = 250, CancellationToken ct = default) =>
-        Count("markets", (IReadOnlyList<RwaMarketDto>)(page == 1 ? Markets : []));
+    public Task<bool> PingAsync(CancellationToken ct = default)
+    {
+        return Task.FromResult(true);
+    }
 
-    public Task<IReadOnlyList<RwaMarketDto>> GetRwaMarketsByIdsAsync(IReadOnlyCollection<string> rwaIds, CancellationToken ct = default) =>
-        Count("marketsByIds", (IReadOnlyList<RwaMarketDto>)Markets.Where(m => rwaIds.Contains(m.Id)).ToList());
+    public Task<IReadOnlyList<RwaIssuerDto>> GetRwaIssuersAsync(CancellationToken ct = default)
+    {
+        IReadOnlyList<RwaIssuerDto> issuers = Fixtures.Deserialize<List<RwaIssuerDto>>("rwas-issuers-list.json");
+        return Count("issuers", issuers);
+    }
+
+    public Task<IReadOnlyList<RwaListItemDto>> GetRwaListAsync(CancellationToken ct = default)
+    {
+        IReadOnlyList<RwaListItemDto> list = new List<RwaListItemDto>();
+        return Count("list", list);
+    }
+
+    public Task<IReadOnlyList<RwaMarketDto>> GetRwaMarketsAsync(int page, int perPage = 250, CancellationToken ct = default)
+    {
+        IReadOnlyList<RwaMarketDto> markets = new List<RwaMarketDto>();
+        if (page == 1)
+        {
+            markets = Markets;
+        }
+
+        return Count("markets", markets);
+    }
+
+    public Task<IReadOnlyList<RwaMarketDto>> GetRwaMarketsByIdsAsync(IReadOnlyCollection<string> rwaIds, CancellationToken ct = default)
+    {
+        IReadOnlyList<RwaMarketDto> markets = Markets.Where(m => rwaIds.Contains(m.Id)).ToList();
+        return Count("marketsByIds", markets);
+    }
 
     public Task<RwaDetailDto?> GetRwaAsync(string rwaId, CancellationToken ct = default)
     {
@@ -93,18 +143,16 @@ internal sealed class FakeCoinGeckoClient : ICoinGeckoClient
         return Task.FromResult(Details.GetValueOrDefault(rwaId));
     }
 
-    public Task<RwaTickersDto?> GetRwaTickersAsync(string rwaId, bool depth = true, CancellationToken ct = default) =>
-        Task.FromResult<RwaTickersDto?>(null);
+    public Task<RwaTickersDto?> GetRwaTickersAsync(string rwaId, bool depth = true, CancellationToken ct = default)
+    {
+        return Task.FromResult<RwaTickersDto?>(null);
+    }
 
-    public Task<IReadOnlyList<CoinMarketDto>> GetCoinMarketsAsync(IReadOnlyCollection<string> coinIds, CancellationToken ct = default) =>
-        Count("coins", (IReadOnlyList<CoinMarketDto>)_coins.Where(c => coinIds.Contains(c.Id)).ToList());
-
-    /// <summary>Price/market cap history served per coin (null → unknown coin).</summary>
-    public Func<string, int, MarketChartDto?> Charts { get; set; } = (_, _) => null;
-
-    public HashSet<string> FailingCharts { get; } = [];
-
-    public List<(string CoinId, int Days)> ChartCalls { get; } = [];
+    public Task<IReadOnlyList<CoinMarketDto>> GetCoinMarketsAsync(IReadOnlyCollection<string> coinIds, CancellationToken ct = default)
+    {
+        IReadOnlyList<CoinMarketDto> coins = _coins.Where(c => coinIds.Contains(c.Id)).ToList();
+        return Count("coins", coins);
+    }
 
     public Task<MarketChartDto?> GetCoinMarketChartAsync(string coinId, int days, CancellationToken ct = default)
     {
@@ -122,16 +170,16 @@ internal sealed class FakeCoinGeckoClient : ICoinGeckoClient
     {
         var prices = new List<double[]>();
         var caps = new List<double[]>();
-        for (var at = nowUtc.AddDays(-days); at <= nowUtc; at = at.AddHours(1))
+        for (DateTime at = nowUtc.AddDays(-days); at <= nowUtc; at = at.AddHours(1))
         {
-            if (skip?.Invoke(at) == true)
+            if (skip != null && skip(at))
             {
                 continue;
             }
 
-            var ms = new DateTimeOffset(at, TimeSpan.Zero).ToUnixTimeMilliseconds();
-            prices.Add([ms, price]);
-            caps.Add([ms, marketCap]);
+            long ms = new DateTimeOffset(at, TimeSpan.Zero).ToUnixTimeMilliseconds();
+            prices.Add(new double[] { ms, price });
+            caps.Add(new double[] { ms, marketCap });
         }
 
         return new MarketChartDto(prices, caps, null);
@@ -144,15 +192,22 @@ internal sealed class FakeCoinGeckoClient : ICoinGeckoClient
             throw new CoinGeckoException("onchain down");
         }
 
-        return Count("onchain", (IReadOnlyList<OnchainTokenDto>)_onchain
-            .Where(o => mints.Contains(o.Address) && !MissingOnchain.Contains(o.Address)).ToList());
+        IReadOnlyList<OnchainTokenDto> tokens = _onchain
+            .Where(o => mints.Contains(o.Address) && !MissingOnchain.Contains(o.Address))
+            .ToList();
+        return Count("onchain", tokens);
     }
 
-    public Task<IReadOnlyList<OnchainPoolDto>> GetSolanaTokenPoolsAsync(string mint, CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<OnchainPoolDto>>([]);
+    public Task<IReadOnlyList<OnchainPoolDto>> GetSolanaTokenPoolsAsync(string mint, CancellationToken ct = default)
+    {
+        IReadOnlyList<OnchainPoolDto> pools = new List<OnchainPoolDto>();
+        return Task.FromResult(pools);
+    }
 
-    public Task<WalletBalancesDto?> GetSolanaWalletBalancesAsync(string walletAddress, int page = 1, CancellationToken ct = default) =>
-        Task.FromResult<WalletBalancesDto?>(null);
+    public Task<WalletBalancesDto?> GetSolanaWalletBalancesAsync(string walletAddress, int page = 1, CancellationToken ct = default)
+    {
+        return Task.FromResult<WalletBalancesDto?>(null);
+    }
 
     private Task<T> Count<T>(string endpoint, T value)
     {
@@ -162,11 +217,17 @@ internal sealed class FakeCoinGeckoClient : ICoinGeckoClient
 }
 
 /// <summary>Sync job whose behaviour each test scripts.</summary>
-internal sealed class FakeJob(string name = "fake", TimeSpan? interval = null) : ISyncJob
+internal sealed class FakeJob : ISyncJob
 {
-    public string Name { get; } = name;
+    public FakeJob(string name = "fake", TimeSpan? interval = null)
+    {
+        Name = name;
+        Interval = interval ?? TimeSpan.FromMinutes(15);
+    }
 
-    public TimeSpan Interval { get; } = interval ?? TimeSpan.FromMinutes(15);
+    public string Name { get; }
+
+    public TimeSpan Interval { get; }
 
     public Func<SyncJobResult> Behaviour { get; set; } = () => new SyncJobResult(1, "ok");
 

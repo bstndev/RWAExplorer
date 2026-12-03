@@ -69,6 +69,8 @@ dotnet test        # unit tests (real CoinGecko payloads as fixtures)
 | `src/RwaExplorer.Web` | ASP.NET Core MVC app + command line (`sync`, `seed export`) |
 | `tests/RwaExplorer.Tests` | xUnit tests |
 
+C# is written in an explicit, plain style (no pattern matching, switch expressions or expression-bodied members): see [CODING-STYLE.md](CODING-STYLE.md).
+
 ---
 
 Data provided by [CoinGecko](https://www.coingecko.com/en/api).

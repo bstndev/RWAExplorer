@@ -28,15 +28,41 @@ public sealed class CoinGeckoOptions
 
     public int TimeoutSeconds { get; set; } = 30;
 
-    public Uri EffectiveBaseUrl => new(
-        (BaseUrl ?? (Plan == CoinGeckoPlan.Pro
-            ? "https://pro-api.coingecko.com/api/v3"
-            : "https://api.coingecko.com/api/v3")).TrimEnd('/') + "/");
+    public Uri EffectiveBaseUrl
+    {
+        get
+        {
+            string baseUrl = BaseUrl ?? DefaultBaseUrl;
+            return new Uri(baseUrl.TrimEnd('/') + "/");
+        }
+    }
 
-    public string ApiKeyHeader => Plan == CoinGeckoPlan.Pro ? "x-cg-pro-api-key" : "x-cg-demo-api-key";
+    public string ApiKeyHeader
+    {
+        get { return Plan == CoinGeckoPlan.Pro ? "x-cg-pro-api-key" : "x-cg-demo-api-key"; }
+    }
 
-    public int EffectiveRequestsPerMinute => MaxRequestsPerMinute ?? (Plan == CoinGeckoPlan.Pro ? 400 : 25);
+    public int EffectiveRequestsPerMinute
+    {
+        get
+        {
+            if (MaxRequestsPerMinute != null)
+            {
+                return MaxRequestsPerMinute.Value;
+            }
+
+            return Plan == CoinGeckoPlan.Pro ? 400 : 25;
+        }
+    }
 
     /// <summary>Max addresses per onchain multi-token call (Analyst+: 50, otherwise 30).</summary>
-    public int OnchainBatchSize => Plan == CoinGeckoPlan.Pro ? 50 : 30;
+    public int OnchainBatchSize
+    {
+        get { return Plan == CoinGeckoPlan.Pro ? 50 : 30; }
+    }
+
+    private string DefaultBaseUrl
+    {
+        get { return Plan == CoinGeckoPlan.Pro ? "https://pro-api.coingecko.com/api/v3" : "https://api.coingecko.com/api/v3"; }
+    }
 }

@@ -19,13 +19,13 @@ public static class DependencyInjection
     {
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var key = Environment.GetEnvironmentVariable(ApiKeyEnvVar);
+        string? key = Environment.GetEnvironmentVariable(ApiKeyEnvVar);
         if (!string.IsNullOrWhiteSpace(key))
         {
             configuration[$"{CoinGeckoOptions.SectionName}:{nameof(CoinGeckoOptions.ApiKey)}"] = key;
         }
 
-        var plan = Environment.GetEnvironmentVariable(PlanEnvVar);
+        string? plan = Environment.GetEnvironmentVariable(PlanEnvVar);
         if (!string.IsNullOrWhiteSpace(plan))
         {
             configuration[$"{CoinGeckoOptions.SectionName}:{nameof(CoinGeckoOptions.Plan)}"] = plan;
@@ -45,11 +45,11 @@ public static class DependencyInjection
         services.AddSingleton<CoinGeckoCallCounter>();
         services.AddTransient<RateLimitingHandler>();
 
-        var timeoutSeconds = configuration.GetValue<int?>($"{CoinGeckoOptions.SectionName}:{nameof(CoinGeckoOptions.TimeoutSeconds)}") ?? 30;
+        int timeoutSeconds = configuration.GetValue<int?>($"{CoinGeckoOptions.SectionName}:{nameof(CoinGeckoOptions.TimeoutSeconds)}") ?? 30;
 
         // Order matters: the resilience handler (retries on 429/5xx, honours Retry-After) is the outer
         // handler; the rate limiter is inner, so every attempt consumes a permit.
-        var http = services.AddHttpClient<ICoinGeckoClient, CoinGeckoClient>();
+        IHttpClientBuilder http = services.AddHttpClient<ICoinGeckoClient, CoinGeckoClient>();
         http.AddStandardResilienceHandler(o =>
         {
             o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
@@ -59,10 +59,10 @@ public static class DependencyInjection
         });
         http.AddHttpMessageHandler<RateLimitingHandler>();
 
-        var connectionString = configuration.GetConnectionString("Default") ?? "Data Source=data/rwaexplorer.db";
+        string connectionString = configuration.GetConnectionString("Default") ?? "Data Source=data/rwaexplorer.db";
         services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
 
-        // Background sync (T3)
+        // Background sync
         services.AddOptions<SyncOptions>().Bind(configuration.GetSection(SyncOptions.SectionName));
         services.AddScoped<ISyncJob, CatalogSyncJob>();
         services.AddScoped<ISyncJob, MarketSyncJob>();

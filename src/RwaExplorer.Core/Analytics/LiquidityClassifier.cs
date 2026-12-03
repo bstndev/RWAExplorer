@@ -8,7 +8,7 @@ namespace RwaExplorer.Core.Analytics;
 /// </summary>
 public sealed record LiquidityThresholds
 {
-    public static LiquidityThresholds Default { get; } = new();
+    public static LiquidityThresholds Default { get; } = new LiquidityThresholds();
 
     /// <summary>Minimum DEX liquidity (USD) to be Tradable.</summary>
     public double TradableMinLiquidityUsd { get; init; } = 50_000;
@@ -71,35 +71,48 @@ public static class LiquidityClassifier
         double? solanaValueUsd,
         LiquidityThresholds? thresholds = null)
     {
-        var t = thresholds ?? LiquidityThresholds.Default;
+        LiquidityThresholds t = thresholds ?? LiquidityThresholds.Default;
 
-        if (liquidityUsd is not { } liquidity || liquidity < 0 || double.IsNaN(liquidity))
+        // A nullable double can still hold a negative or NaN value: both mean "no usable data".
+        if (liquidityUsd == null || liquidityUsd.Value < 0 || double.IsNaN(liquidityUsd.Value))
         {
-            return new(LiquidityClass.NoData, null, LiquidityReason.NoPool);
+            return new LiquidityAssessment(LiquidityClass.NoData, null, LiquidityReason.NoPool);
         }
 
-        double? ratio = solanaValueUsd is > 0 and var value ? liquidity / value : null;
+        double liquidity = liquidityUsd.Value;
 
-        if ((volume24hUsd ?? 0) < t.MinVolume24hUsd)
+        double? ratio = null;
+        if (solanaValueUsd != null && solanaValueUsd.Value > 0)
         {
-            return new(LiquidityClass.Illiquid, ratio, LiquidityReason.LowVolume);
+            ratio = liquidity / solanaValueUsd.Value;
+        }
+
+        double volume = volume24hUsd ?? 0;
+        if (volume < t.MinVolume24hUsd)
+        {
+            return new LiquidityAssessment(LiquidityClass.Illiquid, ratio, LiquidityReason.LowVolume);
         }
 
         if (liquidity < t.ThinMinLiquidityUsd)
         {
-            return new(LiquidityClass.Illiquid, ratio, LiquidityReason.LowLiquidity);
+            return new LiquidityAssessment(LiquidityClass.Illiquid, ratio, LiquidityReason.LowLiquidity);
         }
 
         if (liquidity < t.TradableMinLiquidityUsd)
         {
-            return new(LiquidityClass.Thin, ratio, LiquidityReason.ModerateLiquidity);
+            return new LiquidityAssessment(LiquidityClass.Thin, ratio, LiquidityReason.ModerateLiquidity);
         }
 
-        return ratio switch
+        if (ratio == null)
         {
-            null => new(LiquidityClass.Tradable, null, LiquidityReason.TradableRatioUnknown),
-            var r when r >= t.TradableMinRatio => new(LiquidityClass.Tradable, r, LiquidityReason.Tradable),
-            _ => new(LiquidityClass.Thin, ratio, LiquidityReason.LowRatio),
-        };
+            return new LiquidityAssessment(LiquidityClass.Tradable, null, LiquidityReason.TradableRatioUnknown);
+        }
+
+        if (ratio.Value >= t.TradableMinRatio)
+        {
+            return new LiquidityAssessment(LiquidityClass.Tradable, ratio, LiquidityReason.Tradable);
+        }
+
+        return new LiquidityAssessment(LiquidityClass.Thin, ratio, LiquidityReason.LowRatio);
     }
 }

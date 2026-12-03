@@ -11,12 +11,23 @@ public sealed class DatabaseInitializerTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "rwaexplorer-tests", Guid.NewGuid().ToString("N"));
 
-    private string DatabasePath => Path.Combine(_directory, "data", "rwaexplorer.db");
+    private string DatabasePath
+    {
+        get { return Path.Combine(_directory, "data", "rwaexplorer.db"); }
+    }
 
-    private string SeedPath => Path.Combine(_directory, "seed", "rwaexplorer.seed.db");
+    private string SeedPath
+    {
+        get { return Path.Combine(_directory, "seed", "rwaexplorer.seed.db"); }
+    }
 
-    private AppDbContext NewContext(string? path = null) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path ?? DatabasePath}").Options);
+    private AppDbContext NewContext(string? path = null)
+    {
+        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite($"Data Source={path ?? DatabasePath}")
+            .Options;
+        return new AppDbContext(options);
+    }
 
     public void Dispose()
     {
@@ -30,9 +41,9 @@ public sealed class DatabaseInitializerTests : IDisposable
     [Fact]
     public async Task Creates_the_database_with_all_migrations_and_no_backup()
     {
-        await using var db = NewContext();
+        await using AppDbContext db = NewContext();
 
-        var result = await DatabaseInitializer.InitializeAsync(db);
+        DatabaseInitResult result = await DatabaseInitializer.InitializeAsync(db);
 
         Assert.False(result.SeedCopied);
         Assert.Null(result.BackupPath);
@@ -44,16 +55,16 @@ public sealed class DatabaseInitializerTests : IDisposable
     [Fact]
     public async Task Restarting_keeps_the_data_and_applies_nothing()
     {
-        await using (var db = NewContext())
+        await using (AppDbContext db = NewContext())
         {
             await DatabaseInitializer.InitializeAsync(db);
             db.Issuers.Add(new Issuer { Id = "xstocks-ecosystem", Name = "xStocks" });
             await db.SaveChangesAsync();
         }
 
-        await using (var db = NewContext())
+        await using (AppDbContext db = NewContext())
         {
-            var result = await DatabaseInitializer.InitializeAsync(db);
+            DatabaseInitResult result = await DatabaseInitializer.InitializeAsync(db);
             Assert.Empty(result.AppliedMigrations);
             Assert.Null(result.BackupPath);
             Assert.Equal(1, await db.Issuers.CountAsync());
@@ -64,11 +75,11 @@ public sealed class DatabaseInitializerTests : IDisposable
     public async Task Copies_the_seed_when_no_database_exists_and_never_modifies_it()
     {
         await CreateSeedAsync();
-        var seedHash = Hash(SeedPath);
+        string seedHash = Hash(SeedPath);
 
-        await using (var db = NewContext())
+        await using (AppDbContext db = NewContext())
         {
-            var result = await DatabaseInitializer.InitializeAsync(db, SeedPath);
+            DatabaseInitResult result = await DatabaseInitializer.InitializeAsync(db, SeedPath);
             Assert.True(result.SeedCopied);
             Assert.Equal("xStocks", (await db.Issuers.SingleAsync()).Name);
 
@@ -85,14 +96,14 @@ public sealed class DatabaseInitializerTests : IDisposable
     public async Task Does_not_copy_the_seed_over_an_existing_database()
     {
         await CreateSeedAsync();
-        await using (var db = NewContext())
+        await using (AppDbContext db = NewContext())
         {
             await DatabaseInitializer.InitializeAsync(db); // empty database, no seed
         }
 
-        await using (var db = NewContext())
+        await using (AppDbContext db = NewContext())
         {
-            var result = await DatabaseInitializer.InitializeAsync(db, SeedPath);
+            DatabaseInitResult result = await DatabaseInitializer.InitializeAsync(db, SeedPath);
             Assert.False(result.SeedCopied);
             Assert.Equal(0, await db.Issuers.CountAsync());
         }
@@ -101,9 +112,9 @@ public sealed class DatabaseInitializerTests : IDisposable
     [Fact]
     public async Task Missing_seed_file_is_not_an_error()
     {
-        await using var db = NewContext();
+        await using AppDbContext db = NewContext();
 
-        var result = await DatabaseInitializer.InitializeAsync(db, Path.Combine(_directory, "nope.db"));
+        DatabaseInitResult result = await DatabaseInitializer.InitializeAsync(db, Path.Combine(_directory, "nope.db"));
 
         Assert.False(result.SeedCopied);
     }
@@ -114,7 +125,7 @@ public sealed class DatabaseInitializerTests : IDisposable
     public async Task A_legacy_database_without_migration_history_is_backed_up_then_recreated()
     {
         // Database created by EnsureCreated (before migrations existed), with data.
-        await using (var db = NewContext())
+        await using (AppDbContext db = NewContext())
         {
             Directory.CreateDirectory(Path.GetDirectoryName(DatabasePath)!);
             await db.Database.EnsureCreatedAsync();
@@ -122,23 +133,23 @@ public sealed class DatabaseInitializerTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        await using (var db = NewContext())
+        await using (AppDbContext db = NewContext())
         {
-            var result = await DatabaseInitializer.InitializeAsync(db);
+            DatabaseInitResult result = await DatabaseInitializer.InitializeAsync(db);
 
             Assert.NotNull(result.BackupPath);
             Assert.Contains(".legacy-", Path.GetFileName(result.BackupPath), StringComparison.Ordinal);
             Assert.NotEmpty(result.AppliedMigrations);
             Assert.Equal(0, await db.Issuers.CountAsync());
 
-            await using var old = NewContext(result.BackupPath);
+            await using AppDbContext old = NewContext(result.BackupPath);
             Assert.Equal("xStocks", (await old.Issuers.SingleAsync()).Name);
         }
     }
 
     private async Task CreateSeedAsync()
     {
-        await using var seed = NewContext(SeedPath);
+        await using AppDbContext seed = NewContext(SeedPath);
         await DatabaseInitializer.InitializeAsync(seed);
         seed.Issuers.Add(new Issuer { Id = "xstocks-ecosystem", Name = "xStocks" });
         await seed.SaveChangesAsync();
@@ -146,5 +157,8 @@ public sealed class DatabaseInitializerTests : IDisposable
         SqliteConnection.ClearAllPools();
     }
 
-    private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+    private static string Hash(string path)
+    {
+        return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+    }
 }

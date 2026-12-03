@@ -8,7 +8,7 @@ namespace RwaExplorer.Tests.Persistence;
 /// <summary>Schema checks on a real (in-memory) SQLite database, same provider as production.</summary>
 public sealed class AppDbContextTests : IAsyncLifetime
 {
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
+    private readonly SqliteConnection _connection = new SqliteConnection("Data Source=:memory:");
     private AppDbContext _db = null!;
 
     public async Task InitializeAsync()
@@ -27,7 +27,7 @@ public sealed class AppDbContextTests : IAsyncLifetime
     [Fact]
     public async Task Snapshots_can_be_sorted_by_value_and_enums_are_stored_as_text()
     {
-        var now = DateTime.UtcNow;
+        DateTime now = DateTime.UtcNow;
         _db.Issuers.Add(new Issuer { Id = "xstocks-ecosystem", Name = "xStocks", UpdatedAtUtc = now });
         _db.Rwas.Add(new Rwa { Id = "nvidia", Name = "Nvidia", Symbol = "nvda", AssetType = "stock", UpdatedAtUtc = now });
         var a = new Token { RwaId = "nvidia", IssuerId = "xstocks-ecosystem", Chain = Chains.Solana, Address = "MintA", FirstSeenAtUtc = now, LastSeenAtUtc = now };
@@ -41,13 +41,13 @@ public sealed class AppDbContextTests : IAsyncLifetime
         await _db.SaveChangesAsync();
 
         // ORDER BY on a double column runs in SQLite (decimal would not translate).
-        var ordered = await _db.TokenSnapshots.OrderByDescending(s => s.SolanaValueUsd).Select(s => s.TokenId).ToListAsync();
-        Assert.Equal([b.Id, a.Id], ordered);
+        List<int> ordered = await _db.TokenSnapshots.OrderByDescending(s => s.SolanaValueUsd).Select(s => s.TokenId).ToListAsync();
+        Assert.Equal(new[] { b.Id, a.Id }, ordered);
 
         // Enum filters translate to SQL on the string column.
         Assert.Equal(1, await _db.TokenSnapshots.CountAsync(s => s.LiquidityClass == LiquidityClass.Tradable));
 
-        await using var cmd = _connection.CreateCommand();
+        await using SqliteCommand cmd = _connection.CreateCommand();
         cmd.CommandText = "SELECT LiquidityClass FROM TokenSnapshots ORDER BY SolanaValueUsd DESC LIMIT 1";
         Assert.Equal("Tradable", await cmd.ExecuteScalarAsync());
     }
@@ -55,7 +55,7 @@ public sealed class AppDbContextTests : IAsyncLifetime
     [Fact]
     public async Task Chain_and_address_are_unique()
     {
-        var now = DateTime.UtcNow;
+        DateTime now = DateTime.UtcNow;
         _db.Rwas.Add(new Rwa { Id = "gold", Name = "Gold", Symbol = "xau", UpdatedAtUtc = now });
         _db.Tokens.Add(new Token { RwaId = "gold", Chain = Chains.Solana, Address = "SameMint", FirstSeenAtUtc = now, LastSeenAtUtc = now });
         await _db.SaveChangesAsync();
@@ -72,7 +72,7 @@ public sealed class AppDbContextTests : IAsyncLifetime
         _db.DailyMetrics.Add(new DailyMetric { Date = day, Key = "solana.liquidity", Value = 38_200_000 });
         await _db.SaveChangesAsync();
 
-        var value = await _db.DailyMetrics.SingleAsync(m => m.Date == day && m.Key == "solana.value");
+        DailyMetric value = await _db.DailyMetrics.SingleAsync(m => m.Date == day && m.Key == "solana.value");
         Assert.Equal(873_400_000, value.Value);
     }
 }

@@ -5,7 +5,7 @@ namespace RwaExplorer.Core.Analytics;
 /// <summary>Parameters of the Solana valuation rules (published on the methodology page).</summary>
 public sealed record ValuationSettings
 {
-    public static ValuationSettings Default { get; } = new();
+    public static ValuationSettings Default { get; } = new ValuationSettings();
 
     /// <summary>Onchain DEX price is used as reference only if the token has at least this much DEX liquidity.</summary>
     public double OnchainFallbackMinLiquidityUsd { get; init; } = 5_000;
@@ -49,13 +49,27 @@ public readonly record struct ValuationResult(
     bool PriceAnomaly)
 {
     /// <summary>Value that may be summed into totals and used for ratios (null when unverified or missing).</summary>
-    public double? TrustedValueUsd => Status.CountsInTotals() ? SolanaValueUsd : null;
+    public double? TrustedValueUsd
+    {
+        get
+        {
+            if (Status.CountsInTotals())
+            {
+                return SolanaValueUsd;
+            }
+
+            return null;
+        }
+    }
 }
 
 public static class ValueStatusExtensions
 {
     /// <summary>Only verified values (Ok or Capped) enter market totals and liquidity ratios.</summary>
-    public static bool CountsInTotals(this ValueStatus status) => status is ValueStatus.Ok or ValueStatus.Capped;
+    public static bool CountsInTotals(this ValueStatus status)
+    {
+        return status == ValueStatus.Ok || status == ValueStatus.Capped;
+    }
 }
 
 /// <summary>
@@ -77,48 +91,60 @@ public static class ValuationService
 {
     public static ValuationResult Value(ValuationInput input, ValuationSettings? settings = null)
     {
-        var s = settings ?? ValuationSettings.Default;
+        ValuationSettings s = settings ?? ValuationSettings.Default;
 
-        var (referencePrice, source) = SelectReferencePrice(input, s);
+        (double? referencePrice, ReferencePriceSource source) = SelectReferencePrice(input, s);
 
+        // The deviation only makes sense when the reference is not the onchain price itself.
         double? deviation = null;
-        if (source is ReferencePriceSource.Coin or ReferencePriceSource.Rwa && Positive(input.OnchainPriceUsd) is { } onchain)
+        double? onchain = Positive(input.OnchainPriceUsd);
+        bool referenceIsAggregated = source == ReferencePriceSource.Coin || source == ReferencePriceSource.Rwa;
+        if (referenceIsAggregated && onchain != null)
         {
-            deviation = Math.Abs(onchain - referencePrice!.Value) / referencePrice.Value;
+            deviation = Math.Abs(onchain.Value - referencePrice!.Value) / referencePrice.Value;
         }
 
-        var anomaly = deviation > s.AnomalyThreshold;
+        bool anomaly = deviation != null && deviation.Value > s.AnomalyThreshold;
 
-        if (Positive(input.SolanaSupply) is not { } supply || referencePrice is null)
+        double? supply = Positive(input.SolanaSupply);
+        if (supply == null || referencePrice == null)
         {
-            return new(referencePrice, source, null, null, ValueStatus.NoData, deviation, anomaly);
+            return new ValuationResult(referencePrice, source, null, null, ValueStatus.NoData, deviation, anomaly);
         }
 
-        var raw = supply * referencePrice.Value;
+        double raw = supply.Value * referencePrice.Value;
 
-        if (Positive(input.CoinMarketCapUsd) is not { } globalCap)
+        double? globalCap = Positive(input.CoinMarketCapUsd);
+        if (globalCap == null)
         {
-            return new(referencePrice, source, raw, raw, ValueStatus.Unverified, deviation, anomaly);
+            return new ValuationResult(referencePrice, source, raw, raw, ValueStatus.Unverified, deviation, anomaly);
         }
 
-        return raw > globalCap * (1 + s.CapTolerance)
-            ? new(referencePrice, source, raw, globalCap, ValueStatus.Capped, deviation, anomaly)
-            : new(referencePrice, source, raw, raw, ValueStatus.Ok, deviation, anomaly);
+        if (raw > globalCap.Value * (1 + s.CapTolerance))
+        {
+            return new ValuationResult(referencePrice, source, raw, globalCap.Value, ValueStatus.Capped, deviation, anomaly);
+        }
+
+        return new ValuationResult(referencePrice, source, raw, raw, ValueStatus.Ok, deviation, anomaly);
     }
 
     private static (double? Price, ReferencePriceSource Source) SelectReferencePrice(ValuationInput input, ValuationSettings s)
     {
-        if (Positive(input.CoinPriceUsd) is { } coin)
+        double? coin = Positive(input.CoinPriceUsd);
+        if (coin != null)
         {
             return (coin, ReferencePriceSource.Coin);
         }
 
-        if (Positive(input.RwaPriceUsd) is { } rwa)
+        double? rwa = Positive(input.RwaPriceUsd);
+        if (rwa != null)
         {
             return (rwa, ReferencePriceSource.Rwa);
         }
 
-        if (Positive(input.OnchainPriceUsd) is { } onchain && input.LiquidityUsd >= s.OnchainFallbackMinLiquidityUsd)
+        double? onchain = Positive(input.OnchainPriceUsd);
+        bool enoughLiquidity = input.LiquidityUsd != null && input.LiquidityUsd.Value >= s.OnchainFallbackMinLiquidityUsd;
+        if (onchain != null && enoughLiquidity)
         {
             return (onchain, ReferencePriceSource.Onchain);
         }
@@ -126,6 +152,20 @@ public static class ValuationService
         return (null, ReferencePriceSource.None);
     }
 
-    private static double? Positive(double? value) =>
-        value is { } v && v > 0 && double.IsFinite(v) ? v : null;
+    /// <summary>Returns the value when it is a finite number greater than zero, otherwise null.</summary>
+    private static double? Positive(double? value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+
+        double v = value.Value;
+        if (v > 0 && double.IsFinite(v))
+        {
+            return v;
+        }
+
+        return null;
+    }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using RwaExplorer.Infrastructure.Persistence;
 using RwaExplorer.Infrastructure.Sync;
 
@@ -12,18 +13,33 @@ namespace RwaExplorer.Web;
 /// </summary>
 internal static class Cli
 {
-    public static bool IsCommand(string[] args) => args.Length > 0 && args[0] is "sync" or "seed";
+    public static bool IsCommand(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            return false;
+        }
+
+        return args[0] == "sync" || args[0] == "seed";
+    }
 
     public static async Task<int> RunAsync(IServiceProvider services, string[] args, string seedPath)
     {
         try
         {
-            return args switch
+            if (args.Length >= 1 && args[0] == "sync")
             {
-                ["sync", .. var rest] => await SyncAsync(services, rest),
-                ["seed", "export", .. var rest] => await ExportSeedAsync(services, rest, seedPath),
-                _ => Usage(),
-            };
+                string[] rest = args.Skip(1).ToArray();
+                return await SyncAsync(services, rest);
+            }
+
+            if (args.Length >= 2 && args[0] == "seed" && args[1] == "export")
+            {
+                string[] rest = args.Skip(2).ToArray();
+                return await ExportSeedAsync(services, rest, seedPath);
+            }
+
+            return Usage();
         }
         catch (OperationCanceledException)
         {
@@ -33,17 +49,26 @@ internal static class Cli
 
     private static async Task<int> SyncAsync(IServiceProvider services, string[] rest)
     {
-        var target = rest.FirstOrDefault() ?? "all";
-        var jobs = target == "all" ? SyncRunner.JobOrder : [target];
-        var runner = services.GetRequiredService<SyncRunner>();
+        string target = rest.FirstOrDefault() ?? "all";
+        IReadOnlyList<string> jobs;
+        if (target == "all")
+        {
+            jobs = SyncRunner.JobOrder;
+        }
+        else
+        {
+            jobs = new[] { target };
+        }
 
-        var exitCode = 0;
-        foreach (var job in jobs)
+        SyncRunner runner = services.GetRequiredService<SyncRunner>();
+
+        int exitCode = 0;
+        foreach (string job in jobs)
         {
             Console.WriteLine($"→ {job}…");
-            var outcome = await runner.RunNowAsync(job, CancellationToken.None);
+            SyncRunOutcome outcome = await runner.RunNowAsync(job, CancellationToken.None);
             Console.WriteLine($"  {outcome.Status}: {outcome.ItemCount} items, {outcome.ApiCalls} API calls, {outcome.DurationMs / 1000.0:0.0} s. {outcome.Message}");
-            if (outcome.Status is SyncRunStatus.Failed or SyncRunStatus.UnknownJob)
+            if (outcome.Status == SyncRunStatus.Failed || outcome.Status == SyncRunStatus.UnknownJob)
             {
                 exitCode = 1;
             }
@@ -54,14 +79,24 @@ internal static class Cli
 
     private static async Task<int> ExportSeedAsync(IServiceProvider services, string[] rest, string seedPath)
     {
-        var outIndex = Array.IndexOf(rest, "--out");
-        var output = outIndex >= 0 && outIndex + 1 < rest.Length ? rest[outIndex + 1] : seedPath;
+        string output = seedPath;
+        int outIndex = Array.IndexOf(rest, "--out");
+        if (outIndex >= 0 && outIndex + 1 < rest.Length)
+        {
+            output = rest[outIndex + 1];
+        }
 
-        await using var scope = services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var result = await SeedExporter.ExportAsync(db, output);
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        SeedExportResult result = await SeedExporter.ExportAsync(db, output);
         Console.WriteLine($"Seed exported: {result.Path}");
-        var asOf = result.DataAsOfUtc is { } at ? at.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture) : "n/a (no snapshot)";
+
+        string asOf = "n/a (no snapshot)";
+        if (result.DataAsOfUtc != null)
+        {
+            asOf = result.DataAsOfUtc.Value.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+        }
+
         Console.WriteLine($"  {result.SizeBytes / 1024.0 / 1024.0:0.00} MB, {result.SnapshotsKept} snapshots kept ({result.SnapshotsRemoved} thinned), data as of {asOf}");
         Console.WriteLine("  Ship it once, before submission: git add -f " + output);
         return 0;

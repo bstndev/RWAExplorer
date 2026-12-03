@@ -23,10 +23,15 @@ public sealed class CoinGeckoRateLimiter : IDisposable
         });
     }
 
-    public ValueTask<RateLimitLease> AcquireAsync(CancellationToken cancellationToken) =>
-        _limiter.AcquireAsync(1, cancellationToken);
+    public ValueTask<RateLimitLease> AcquireAsync(CancellationToken cancellationToken)
+    {
+        return _limiter.AcquireAsync(1, cancellationToken);
+    }
 
-    public void Dispose() => _limiter.Dispose();
+    public void Dispose()
+    {
+        _limiter.Dispose();
+    }
 }
 
 /// <summary>Counts real HTTP calls sent to CoinGecko (each retry attempt counts), for the sync journal.</summary>
@@ -34,9 +39,15 @@ public sealed class CoinGeckoCallCounter
 {
     private long _total;
 
-    public long Total => Interlocked.Read(ref _total);
+    public long Total
+    {
+        get { return Interlocked.Read(ref _total); }
+    }
 
-    public void Increment() => Interlocked.Increment(ref _total);
+    public void Increment()
+    {
+        Interlocked.Increment(ref _total);
+    }
 }
 
 /// <summary>
@@ -44,17 +55,26 @@ public sealed class CoinGeckoCallCounter
 /// handler, so each retry attempt is throttled too. Handler instances are recycled by
 /// IHttpClientFactory; the limiter itself is a singleton, so the budget survives recycling.
 /// </summary>
-public sealed class RateLimitingHandler(CoinGeckoRateLimiter limiter, CoinGeckoCallCounter counter) : DelegatingHandler
+public sealed class RateLimitingHandler : DelegatingHandler
 {
+    private readonly CoinGeckoRateLimiter _limiter;
+    private readonly CoinGeckoCallCounter _counter;
+
+    public RateLimitingHandler(CoinGeckoRateLimiter limiter, CoinGeckoCallCounter counter)
+    {
+        _limiter = limiter;
+        _counter = counter;
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        using var lease = await limiter.AcquireAsync(cancellationToken).ConfigureAwait(false);
+        using RateLimitLease lease = await _limiter.AcquireAsync(cancellationToken).ConfigureAwait(false);
         if (!lease.IsAcquired)
         {
             throw new CoinGeckoException("Client-side CoinGecko rate limit queue is full.");
         }
 
-        counter.Increment();
+        _counter.Increment();
         return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
 }

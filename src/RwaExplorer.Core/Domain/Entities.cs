@@ -26,7 +26,7 @@ public sealed class Rwa
     public string? ImageUrl { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 
-    public List<Token> Tokens { get; set; } = [];
+    public List<Token> Tokens { get; set; } = new List<Token>();
 }
 
 /// <summary>A tokenized version of an RWA on one chain: (Chain, Address) is unique.</summary>
