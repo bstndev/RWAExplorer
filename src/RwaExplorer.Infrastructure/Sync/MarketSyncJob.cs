@@ -11,7 +11,7 @@ namespace RwaExplorer.Infrastructure.Sync;
 /// <summary>
 /// "What is it worth, and can you trade it, right now?" — for every known Solana token: onchain supply, price,
 /// liquidity and volume, CoinGecko reference price and global market cap → valuation + liquidity class →
-/// a <see cref="TokenSnapshot"/>. Cost: ~5–8 calls per run.
+/// a <see cref="TokenSnapshot"/>. Cost: 1 call per 50 mints + 1 per 250 coins (≈ 36 for ~1,400 Solana tokens).
 /// </summary>
 public sealed class MarketSyncJob : ISyncJob
 {

@@ -16,7 +16,10 @@ public sealed class SyncOptions
 
     public int MarketIntervalMinutes { get; set; } = 15;
 
-    /// <summary>Max RWAs detailed by the catalog job (by tokenized market cap). Null: 50 on Demo, all on Pro.</summary>
+    /// <summary>
+    /// Max <c>/rwas/{id}</c> calls per catalog run, spent on finding the RWA of new Solana mints (the first run needs
+    /// ≈ 1,100). Null: 50 on Demo, no limit on Pro. Mints left without RWA are retried on the next run.
+    /// </summary>
     public int? CatalogMaxRwas { get; set; }
 
     /// <summary>How often the scheduler checks whether a job is due.</summary>

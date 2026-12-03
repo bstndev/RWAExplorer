@@ -7,6 +7,23 @@ namespace RwaExplorer.Infrastructure.CoinGecko;
 
 public sealed record RwaIssuerDto(string Id, string Name);
 
+/// <summary>
+/// /rwas/issuers/{id}: every token of the issuer, all chains. A token carries no link to its RWA:
+/// that link only comes from /rwas/{id}.
+/// </summary>
+public sealed record RwaIssuerDetailDto(
+    string Id,
+    string Name,
+    RwaImageDto? Image,
+    IReadOnlyList<RwaIssuerTokenDto>? Tokens);
+
+/// <summary>A token of an issuer; <see cref="Platforms"/> maps chain id → contract address (Solana: mint).</summary>
+public sealed record RwaIssuerTokenDto(
+    string Id,
+    string? Symbol,
+    string? Name,
+    IReadOnlyDictionary<string, string?>? Platforms);
+
 public sealed record RwaListItemDto(string Id, string Symbol, string Name, string? AssetType);
 
 public sealed record RwaMarketDto(

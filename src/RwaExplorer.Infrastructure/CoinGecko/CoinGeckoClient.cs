@@ -14,6 +14,9 @@ public interface ICoinGeckoClient
     Task<bool> PingAsync(CancellationToken ct = default);
 
     Task<IReadOnlyList<RwaIssuerDto>> GetRwaIssuersAsync(CancellationToken ct = default);
+
+    /// <summary>All tokens of one issuer (all chains, no pagination), without their RWA.</summary>
+    Task<RwaIssuerDetailDto?> GetRwaIssuerAsync(string issuerId, CancellationToken ct = default);
     Task<IReadOnlyList<RwaListItemDto>> GetRwaListAsync(CancellationToken ct = default);
     Task<IReadOnlyList<RwaMarketDto>> GetRwaMarketsAsync(int page, int perPage = 250, CancellationToken ct = default);
 
@@ -77,6 +80,11 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
     {
         List<RwaIssuerDto>? issuers = await GetAsync<List<RwaIssuerDto>>("rwas/issuers/list", ct).ConfigureAwait(false);
         return issuers ?? new List<RwaIssuerDto>();
+    }
+
+    public Task<RwaIssuerDetailDto?> GetRwaIssuerAsync(string issuerId, CancellationToken ct = default)
+    {
+        return GetAsync<RwaIssuerDetailDto>($"rwas/issuers/{Escape(issuerId)}", ct);
     }
 
     public async Task<IReadOnlyList<RwaListItemDto>> GetRwaListAsync(CancellationToken ct = default)

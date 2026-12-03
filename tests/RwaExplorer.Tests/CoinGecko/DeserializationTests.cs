@@ -93,4 +93,16 @@ public class DeserializationTests
         Assert.True(paxg.MarketCap > 0);
         Assert.True(paxg.CirculatingSupply > 0);
     }
+
+    [Fact]
+    public void Issuer_detail_lists_tokens_with_platforms_but_no_rwa()
+    {
+        RwaIssuerDetailDto paxos = Fixtures.Deserialize<RwaIssuerDetailDto>("rwas-issuer-paxos.json");
+
+        Assert.Equal("paxos-ecosystem", paxos.Id);
+        Assert.NotNull(paxos.Image?.Small);
+        RwaIssuerTokenDto paxg = Assert.Single(paxos.Tokens!);
+        Assert.Equal("pax-gold", paxg.Id);
+        Assert.Equal("5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW", paxg.Platforms!["solana"]);
+    }
 }

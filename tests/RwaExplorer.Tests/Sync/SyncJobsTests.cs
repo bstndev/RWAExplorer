@@ -13,6 +13,8 @@ public sealed class SyncJobsTests : IAsyncLifetime
 {
     private const string PaxgMint = "5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW";
     private const string NvdaxMint = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
+    private const string TslaxMint = "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB";
+    private const string GhostMint = "Ghost1111111111111111111111111111111111111";
 
     private readonly ManualTimeProvider _time = new ManualTimeProvider(new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero));
     private readonly FakeCoinGeckoClient _client = new FakeCoinGeckoClient();
@@ -93,15 +95,22 @@ public sealed class SyncJobsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Catalog_limit_keeps_the_largest_rwas()
+    public async Task Catalog_detail_budget_limits_rwa_calls_and_the_rest_waits_for_the_next_run()
     {
-        // Gold ($5.4B tokenized) is larger than Nvidia ($0.4B) in the fixture.
         await RunCatalogAsync(new SyncOptions { CatalogMaxRwas = 1 });
 
-        await using AppDbContext db = _database.NewContext();
-        List<string> rwaIds = await db.Rwas.Select(r => r.Id).ToListAsync();
-        Assert.Equal(new List<string> { "gold" }, rwaIds);
         Assert.Equal(1, _client.Calls["detail"]);
+        await using (AppDbContext db = _database.NewContext())
+        {
+            Assert.Equal(1, await db.Rwas.CountAsync());
+        }
+
+        _time.Advance(TimeSpan.FromDays(1));
+        await RunCatalogAsync(new SyncOptions { CatalogMaxRwas = 1 });
+
+        await using AppDbContext after = _database.NewContext();
+        List<string> rwaIds = await after.Rwas.OrderBy(r => r.Id).Select(r => r.Id).ToListAsync();
+        Assert.Equal(new List<string> { "gold", "nvidia" }, rwaIds);
     }
 
     [Fact]
@@ -112,6 +121,9 @@ public sealed class SyncJobsTests : IAsyncLifetime
         {
             demo.Markets.Add(new RwaMarketDto($"extra-{i}", "x", "X", "stock", null, null));
         }
+
+        // A new mint whose RWA is none of the 100 candidates: the first-run scan stops at the budget.
+        demo.ExtraIssuerTokens["xstocks-ecosystem"] = new List<RwaIssuerTokenDto> { GhostToken() };
 
         await using AppDbContext db = _database.NewContext();
         await new CatalogSyncJob(demo, db, Options.Create(new SyncOptions()), _time, NullLogger<CatalogSyncJob>.Instance).RunAsync(default);
@@ -131,6 +143,110 @@ public sealed class SyncJobsTests : IAsyncLifetime
 
         await using AppDbContext db = _database.NewContext();
         Assert.True(await db.Tokens.AnyAsync(t => t.RwaId == "gold"));
+    }
+
+    [Fact]
+    public async Task Catalog_reads_every_issuer_and_details_no_rwa_once_all_mints_are_known()
+    {
+        await RunCatalogAsync();
+        _client.Calls.Clear();
+        _time.Advance(TimeSpan.FromDays(1));
+
+        SyncJobResult result = await RunCatalogAsync();
+
+        Assert.False(_client.Calls.ContainsKey("detail"));
+        Assert.False(_client.Calls.ContainsKey("list"));
+        Assert.Equal(34, _client.Calls["issuer"]);
+        Assert.Contains("(0 new)", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task New_mint_details_only_its_most_likely_rwa()
+    {
+        await RunCatalogAsync();
+        _client.Calls.Clear();
+
+        // xStocks lists a new Tesla token: Tesla matches its name and has no xStocks token yet.
+        AddTeslaXstock();
+        _time.Advance(TimeSpan.FromDays(1));
+
+        await RunCatalogAsync();
+
+        Assert.Equal(1, _client.Calls["detail"]);
+        await using AppDbContext db = _database.NewContext();
+        Token tslax = await db.Tokens.SingleAsync(t => t.Address == TslaxMint);
+        Assert.Equal("tesla", tslax.RwaId);
+        Assert.Equal("xstocks-ecosystem", tslax.IssuerId);
+        Assert.Equal(_time.Now.UtcDateTime, tslax.FirstSeenAtUtc);
+    }
+
+    [Fact]
+    public async Task Mint_without_a_known_rwa_is_not_stored_and_is_reported()
+    {
+        _client.ExtraIssuerTokens["paxos-ecosystem"] = new List<RwaIssuerTokenDto> { GhostToken() };
+
+        SyncJobResult result = await RunCatalogAsync();
+
+        await using AppDbContext db = _database.NewContext();
+        Assert.False(await db.Tokens.AnyAsync(t => t.Address == GhostMint));
+        Assert.True(await db.Tokens.AnyAsync(t => t.Address == PaxgMint));
+        Assert.Contains("1 new mints without RWA yet", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Catalog_fails_when_too_many_issuers_fail()
+    {
+        List<RwaIssuerDto> issuers = Fixtures.Deserialize<List<RwaIssuerDto>>("rwas-issuers-list.json");
+        foreach (RwaIssuerDto issuer in issuers.Take(10))
+        {
+            _client.FailingIssuers.Add(issuer.Id);
+        }
+
+        await Assert.ThrowsAsync<CoinGeckoException>(() => RunCatalogAsync());
+    }
+
+    [Fact]
+    public async Task Rwa_without_market_data_is_found_in_the_rwa_list()
+    {
+        await RunCatalogAsync();
+        _client.Calls.Clear();
+        AddTeslaXstock();
+        _client.Markets.RemoveAll(m => m.Id == "tesla");
+        _client.ListItems.Add(new RwaListItemDto("tesla", "tsla", "Tesla", "stock"));
+        _time.Advance(TimeSpan.FromDays(1));
+
+        await RunCatalogAsync();
+
+        Assert.Equal(1, _client.Calls["detail"]);
+        await using AppDbContext db = _database.NewContext();
+        Assert.Equal("tesla", (await db.Tokens.SingleAsync(t => t.Address == TslaxMint)).RwaId);
+    }
+
+    [Fact]
+    public async Task Later_runs_never_scan_blindly_for_a_mint_whose_name_matches_no_rwa()
+    {
+        await RunCatalogAsync();
+        _client.Calls.Clear();
+        _client.ExtraIssuerTokens["paxos-ecosystem"] = new List<RwaIssuerTokenDto> { GhostToken() };
+        _time.Advance(TimeSpan.FromDays(1));
+
+        SyncJobResult result = await RunCatalogAsync();
+
+        Assert.False(_client.Calls.ContainsKey("detail"));
+        Assert.Contains("1 new mints without RWA yet", result.Message, StringComparison.Ordinal);
+    }
+
+    private void AddTeslaXstock()
+    {
+        var teslaToken = new RwaTokenDto("tesla-xstock", "tslax", "Tesla xStock",
+            new Dictionary<string, string?> { ["solana"] = TslaxMint },
+            new IssuerDetailsDto("xstocks-ecosystem", "xStocks"));
+        _client.Details["tesla"] = new RwaDetailDto("tesla", "tsla", "Tesla", "stock", null, new List<RwaTokenDto> { teslaToken });
+    }
+
+    private static RwaIssuerTokenDto GhostToken()
+    {
+        return new RwaIssuerTokenDto("ghost-token", "ghost", "Ghost", new Dictionary<string, string?> { ["solana"] = GhostMint });
     }
 
     // ───────────── Market ─────────────

@@ -112,4 +112,15 @@ public class CoinGeckoClientTests
         Assert.Empty(await client.GetCoinMarketsAsync(Array.Empty<string>()));
         Assert.Empty(handler.Requests);
     }
+
+    [Fact]
+    public async Task Issuer_detail_uses_the_issuer_id()
+    {
+        (CoinGeckoClient client, StubHandler handler) = ClientFactory.Create(CoinGeckoPlan.Pro, body: Fixtures.Read("rwas-issuer-paxos.json"));
+
+        RwaIssuerDetailDto? paxos = await client.GetRwaIssuerAsync("paxos-ecosystem");
+        Assert.Equal("paxos-ecosystem", paxos?.Id);
+
+        Assert.EndsWith("/rwas/issuers/paxos-ecosystem", Assert.Single(handler.Requests).RequestUri!.ToString(), StringComparison.Ordinal);
+    }
 }

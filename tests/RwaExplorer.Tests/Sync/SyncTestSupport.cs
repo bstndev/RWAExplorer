@@ -109,9 +109,42 @@ internal sealed class FakeCoinGeckoClient : ICoinGeckoClient
         return Count("issuers", issuers);
     }
 
+    /// <summary>Extra Solana tokens served by an issuer on top of those derived from <see cref="Details"/>.</summary>
+    public Dictionary<string, List<RwaIssuerTokenDto>> ExtraIssuerTokens { get; } = new Dictionary<string, List<RwaIssuerTokenDto>>();
+
+    public HashSet<string> FailingIssuers { get; } = new HashSet<string>();
+
+    /// <summary>What /rwas/list serves: RWAs without market data are only there.</summary>
+    public List<RwaListItemDto> ListItems { get; } = new List<RwaListItemDto>();
+
+    /// <summary>Like the real endpoint: the issuer's tokens (here, those of the fixture RWAs), without their RWA.</summary>
+    public Task<RwaIssuerDetailDto?> GetRwaIssuerAsync(string issuerId, CancellationToken ct = default)
+    {
+        Count("issuer", 0);
+        if (FailingIssuers.Contains(issuerId))
+        {
+            throw new CoinGeckoException($"issuer down {issuerId}");
+        }
+
+        var tokens = new List<RwaIssuerTokenDto>();
+        foreach (RwaDetailDto detail in Details.Values)
+        {
+            foreach (RwaTokenDto token in detail.Tokens ?? new List<RwaTokenDto>())
+            {
+                if (token.IssuerDetails != null && token.IssuerDetails.Id == issuerId)
+                {
+                    tokens.Add(new RwaIssuerTokenDto(token.Id, token.Symbol, token.Name, token.Platforms));
+                }
+            }
+        }
+
+        tokens.AddRange(ExtraIssuerTokens.GetValueOrDefault(issuerId) ?? new List<RwaIssuerTokenDto>());
+        return Task.FromResult<RwaIssuerDetailDto?>(new RwaIssuerDetailDto(issuerId, issuerId, null, tokens));
+    }
+
     public Task<IReadOnlyList<RwaListItemDto>> GetRwaListAsync(CancellationToken ct = default)
     {
-        IReadOnlyList<RwaListItemDto> list = new List<RwaListItemDto>();
+        IReadOnlyList<RwaListItemDto> list = ListItems;
         return Count("list", list);
     }
 
