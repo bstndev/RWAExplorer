@@ -1,0 +1,145 @@
+@model WalletPageModel
+@{
+    ViewData["Title"] = "Wallet RWA exposure";
+}
+
+@section Head {
+    @* A shared address may sit in the URL: never send it to another site as a referrer. *@
+    <meta name="referrer" content="same-origin" />
+}
+
+<section class="page-head">
+    <h1>Wallet RWA exposure</h1>
+    <p class="lead">Which tokenized real-world assets a Solana wallet holds, what they are worth, and how easily they could be sold on Solana DEXs.</p>
+</section>
+
+<section class="card wallet-lookup" aria-label="Choose a wallet">
+    <form id="wallet-form" class="wallet-form" novalidate>
+        <label for="wallet-address" class="wallet-label">Solana wallet address</label>
+        <div class="wallet-row">
+            <input id="wallet-address" class="input wallet-input" type="text" name="address" inputmode="text"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"
+                   placeholder="Paste a Solana address" aria-describedby="wallet-address-error wallet-privacy" />
+            <button class="btn" type="submit">Analyze</button>
+            @if (Model.HasSamples)
+            {
+                <button class="btn btn-ghost" type="button" id="wallet-sample">Try with a sample wallet</button>
+            }
+        </div>
+        <p id="wallet-address-error" class="wallet-field-error" hidden></p>
+    </form>
+
+    <div class="wallet-connect" id="wallet-connect" hidden>
+        <span class="muted">or connect a wallet:</span>
+        <div id="wallet-providers" class="wallet-providers"></div>
+        <p id="wallet-providers-none" class="muted wallet-small" hidden>
+            No Solana wallet extension detected in this browser (Phantom, Solflare, Backpack…). You can still paste an address.
+        </p>
+    </div>
+
+    <div id="wallet-connected" class="wallet-connected" hidden>
+        <img id="wallet-connected-icon" class="wallet-icon" alt="" width="20" height="20" hidden />
+        <span>Connected with <strong id="wallet-connected-name"></strong>: <code id="wallet-connected-address"></code></span>
+        <button class="btn btn-ghost" type="button" id="wallet-disconnect">Disconnect</button>
+    </div>
+
+    <p id="wallet-privacy" class="muted wallet-small">
+        Read-only: only the public address is used. No signature or transaction is ever requested, and nothing about
+        the wallet is stored. The address of a connected wallet is never put in the page URL.
+    </p>
+    <noscript><p class="wallet-field-error">This page needs JavaScript to look up a wallet.</p></noscript>
+</section>
+
+<div id="wallet-status" class="wallet-status" role="status" aria-live="polite"></div>
+
+<div id="wallet-empty" hidden>
+    <div class="empty">
+        <p id="wallet-empty-text">This wallet holds no known Solana RWA token.</p>
+        <p>Explore what exists instead:</p>
+        <p class="wallet-suggestions">
+            <a class="btn btn-ghost" href="/rwas">Browse RWAs</a>
+            <a class="btn btn-ghost" href="/matrix">RWA × issuer matrix</a>
+            <a class="btn btn-ghost" href="/tokens">All Solana RWA tokens</a>
+        </p>
+    </div>
+</div>
+
+<div id="wallet-result" hidden>
+    <p id="wallet-truncated" class="wallet-notice" hidden>
+        This wallet holds more tokens than one lookup reads: the figures below cover its first balances only
+        and may miss some positions.
+    </p>
+
+    <section class="kpis" id="wallet-kpis" aria-label="Key figures"></section>
+
+    <div class="grid-2">
+        <section class="card">
+            <h2>By asset type</h2>
+            <div class="chart chart-donut" id="wallet-by-type"></div>
+        </section>
+        <section class="card">
+            <h2>By issuer</h2>
+            <div class="chart chart-donut" id="wallet-by-issuer"></div>
+        </section>
+    </div>
+
+    <section class="card">
+        <h2>RWA positions</h2>
+        <p class="muted wallet-small">
+            Value = amount × CoinGecko reference price (or the value reported with the balance when no reference price
+            is known). Pool share = position value ÷ DEX liquidity of the token on Solana: the larger it is, the more a
+            sale would move the price.
+        </p>
+        <div class="table-wrap">
+            <table class="table" id="wallet-positions" data-sortable>
+                <thead>
+                    <tr>
+                        <th data-sort="text">Token</th>
+                        <th data-sort="text">RWA</th>
+                        <th data-sort="text">Issuer</th>
+                        <th data-sort="num" class="num">Amount</th>
+                        <th data-sort="num" class="num">Value</th>
+                        <th data-sort="num" class="num">DEX liquidity</th>
+                        <th data-sort="text">Liquidity</th>
+                        <th data-sort="num">Pool share</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+    </section>
+
+    <details class="card wallet-others" id="wallet-others" hidden>
+        <summary id="wallet-others-summary">Other tokens</summary>
+        <p class="muted wallet-small">Tokens of the wallet that are not known Solana RWAs, largest first.</p>
+        <div class="table-wrap">
+            <table class="table" id="wallet-others-table">
+                <thead>
+                    <tr>
+                        <th>Token</th>
+                        <th>Mint</th>
+                        <th class="num">Amount</th>
+                        <th class="num">Value</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <p id="wallet-others-more" class="muted wallet-small" hidden></p>
+    </details>
+</div>
+
+<script type="application/json" id="wallet-config">@Json.Serialize(new
+{
+    samples = Model.SampleAddresses,
+    liquidityClasses = Model.LiquidityClasses,
+})</script>
+
+@section Scripts {
+    <script src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/charts.js" asp-append-version="true"></script>
+    <script src="~/js/table.js" asp-append-version="true"></script>
+    <script src="~/js/wallet-standard.js" asp-append-version="true"></script>
+    <script src="~/js/wallet.js" asp-append-version="true"></script>
+}

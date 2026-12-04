@@ -21,6 +21,10 @@ builder.Services.AddMemoryCache();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddRwaExplorerInfrastructure(builder.Configuration);
 
+// Wallet page: public sample wallets for the "Try with a sample wallet" button (none by default).
+builder.Services.Configure<RwaExplorer.Web.Models.WalletOptions>(
+    builder.Configuration.GetSection(RwaExplorer.Web.Models.WalletOptions.SectionName));
+
 // Behind Nginx in production: trust X-Forwarded-For / X-Forwarded-Proto.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
