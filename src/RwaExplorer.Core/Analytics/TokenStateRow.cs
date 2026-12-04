@@ -92,14 +92,14 @@ public sealed record TokenStateRow
         get { return Numbers.NonNegative(LiquidityUsd); }
     }
 
-    /// <summary>Short name for sentences: the token symbol, else the token name, else the RWA name.</summary>
+    /// <summary>Short name for sentences: the upper-cased token symbol, else the token name, else the RWA name.</summary>
     public string Label
     {
         get
         {
             if (!string.IsNullOrWhiteSpace(Symbol))
             {
-                return Symbol;
+                return Symbol.Trim().ToUpperInvariant();
             }
 
             if (!string.IsNullOrWhiteSpace(Name))

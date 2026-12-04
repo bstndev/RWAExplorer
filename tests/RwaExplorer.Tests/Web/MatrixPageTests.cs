@@ -203,7 +203,7 @@ public class MatrixInsightsTests
     {
         MatrixInsight insight = MatrixInsights.SpotlightSentence(MatrixTestData.Fact("nvidia", 0.923, versions: 4));
 
-        Assert.Equal("For NVIDIA, 1 of 4 versions holds 92.3% of the DEX liquidity on Solana (nvidiax).", insight.Text);
+        Assert.Equal("For NVIDIA, 1 of 4 versions holds 92.3% of the DEX liquidity on Solana (NVIDIAX).", insight.Text);
         Assert.Equal("/matrix#rwa-nvidia", insight.Href);
     }
 
@@ -250,7 +250,7 @@ public class MatrixInsightsTests
 
         Assert.Equal(3, insights.Count);
         Assert.Equal("1 of 2 RWAs exists in 2+ versions on Solana, from different issuers.", insights[0].Text);
-        Assert.Equal("For NVIDIA, 1 of 2 versions holds 90.0% of the DEX liquidity on Solana (NVDAx).", insights[1].Text);
+        Assert.Equal("For NVIDIA, 1 of 2 versions holds 90.0% of the DEX liquidity on Solana (NVDAX).", insights[1].Text);
         Assert.Equal("In 1 of 1 RWAs traded in 2+ versions, one version holds 80% or more of the DEX liquidity.", insights[2].Text);
     }
 }

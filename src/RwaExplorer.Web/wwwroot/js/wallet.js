@@ -321,7 +321,7 @@
     positions.forEach(function (p) {
       var row = el('tr');
 
-      var tokenLabel = p.symbol || shortAddress(p.mint);
+      var tokenLabel = p.symbol ? p.symbol.toUpperCase() : shortAddress(p.mint);
       cell(row, twoLines(link('/token/' + encodeURIComponent(p.mint), tokenLabel), p.name), null, tokenLabel);
 
       var rwaLabel = p.rwaName || p.rwaId;
@@ -381,7 +381,7 @@
     tbody.textContent = '';
     (others.top || []).forEach(function (t) {
       var row = el('tr');
-      cell(row, twoLines(el('span', null, t.symbol || '?'), t.name));
+      cell(row, twoLines(el('span', null, t.symbol ? t.symbol.toUpperCase() : '?'), t.name));
       var mint = el('code', null, shortAddress(t.mint));
       mint.title = t.mint;
       cell(row, mint);

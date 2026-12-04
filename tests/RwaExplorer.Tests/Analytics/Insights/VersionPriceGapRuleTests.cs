@@ -24,7 +24,7 @@ public class VersionPriceGapRuleTests
         Assert.NotNull(insight);
         Assert.Equal(InsightRuleIds.VersionPriceGap, insight.RuleId);
         Assert.Equal(
-            "Largest price gap between two versions of NVIDIA on Solana: NVDAx at $180.00 vs NVDAon at $183.60 (2.0%).",
+            "Largest price gap between two versions of NVIDIA on Solana: NVDAX at $180.00 vs NVDAON at $183.60 (2.0%).",
             insight.Headline);
         Assert.Equal(2, insight.Values["gap_pct"], 6);
         Assert.Equal("nvidia", insight.Labels["rwa_id"]);
