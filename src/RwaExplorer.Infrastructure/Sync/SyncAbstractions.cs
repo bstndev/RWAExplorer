@@ -14,7 +14,7 @@ public sealed class SyncOptions
 
     public int CatalogIntervalHours { get; set; } = 24;
 
-    public int MarketIntervalMinutes { get; set; } = 15;
+    public int MarketIntervalMinutes { get; set; } = 60;
 
     /// <summary>
     /// Max <c>/rwas/{id}</c> calls per catalog run, spent on finding the RWA of new Solana mints (the first run needs
