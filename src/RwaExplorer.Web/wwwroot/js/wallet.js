@@ -8,6 +8,8 @@
   'use strict';
 
   var BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+  var POOL_SHARE_FLAG = 0.01; // position >= 1% of the token's DEX liquidity
+  var TOKEN_SLICES = 5;       // "By token" chart: the largest positions, the rest in one slice
 
   var configNode = document.getElementById('wallet-config');
   var config = configNode ? JSON.parse(configNode.textContent) : {};
@@ -54,10 +56,6 @@
     return percent.toFixed(1) + '%';
   }
 
-  function poolShare(fraction) {
-    if (usable(fraction) && fraction > 0 && fraction * 100 < 0.01) { return '<0.01%'; }
-    return ratio(fraction);
-  }
 
   function count(value) {
     return usable(value) ? value.toLocaleString('en-US') : 'n/a';
@@ -278,14 +276,38 @@
     return span;
   }
 
-  function donut(containerId, labels, values) {
+  function donut(containerId, labels, values, colors) {
     var box = byId(containerId);
     box.textContent = '';
     box.style.height = '';
     var canvas = el('canvas');
     canvas.setAttribute('role', 'img');
     box.appendChild(canvas);
-    state.charts.push(RwaCharts.donut(canvas, labels, values, { emptyMessage: 'No position with a known value' }));
+    var opts = { emptyMessage: 'No position with a known value' };
+    if (colors) { opts.colors = colors; }
+    state.charts.push(RwaCharts.donut(canvas, labels, values, opts));
+  }
+
+  // Positions come sorted by value, largest first: the first ones with a value are the largest.
+  function byToken(positions) {
+    var valued = positions.filter(function (p) { return usable(p.valueUsd) && p.valueUsd > 0; });
+    var labels = [];
+    var values = [];
+    var colors = [];
+    var shown = valued.length > TOKEN_SLICES + 1 ? TOKEN_SLICES : valued.length;
+    for (var i = 0; i < shown; i++) {
+      labels.push(valued[i].symbol ? valued[i].symbol.toUpperCase() : shortAddress(valued[i].mint));
+      values.push(valued[i].valueUsd);
+      colors.push('--chart-' + (i + 1));
+    }
+    if (valued.length > shown) {
+      var rest = 0;
+      for (var j = shown; j < valued.length; j++) { rest += valued[j].valueUsd; }
+      labels.push(plural(valued.length - shown, 'other token'));
+      values.push(rest);
+      colors.push('--chart-other');
+    }
+    donut('wallet-by-token', labels, values, colors);
   }
 
   function renderKpis(data) {
@@ -293,10 +315,14 @@
     box.textContent = '';
     var others = data.otherTokens || { count: 0 };
 
-    box.appendChild(kpi('RWAs held', count(data.rwaCount), null));
+    // Tokens of the wallet: every RWA token, plus the other tokens worth at least $1 (dust and spam left out).
+    var walletTokens = data.tokenCount + (others.count || 0) - (others.smallCount || 0);
+    var heldHint = 'of ' + plural(walletTokens, 'token') + ' worth $1+';
+    if (data.tokenCount !== data.rwaCount) {
+      heldHint = 'as ' + plural(data.tokenCount, 'token') + ', ' + heldHint;
+    }
+    box.appendChild(kpi('RWAs held', count(data.rwaCount), heldHint));
     box.appendChild(kpi('Issuers', count(data.issuerCount), null));
-    box.appendChild(kpi('RWA tokens held', count(data.tokenCount),
-      others.count > 0 ? '+ ' + plural(others.count, 'other token') : null));
 
     var valueHint = null;
     if (data.positionsWithoutValue > 0) {
@@ -344,21 +370,20 @@
       }
       cell(row, value, 'num', rawNumber(p.valueUsd));
 
-      cell(row, usd(p.liquidityUsd), 'num', rawNumber(p.liquidityUsd));
+      // A position that weighs in the pools it would be sold into is flagged under the liquidity; a small one is not.
+      var liquidity = el('span', null, usd(p.liquidityUsd));
+      var liquidityCell = liquidity;
+      if (usable(p.poolLiquidityShare) && p.poolLiquidityShare >= POOL_SHARE_FLAG) {
+        var flag = el('span', 'wallet-sub wallet-share', 'position = ' + ratio(p.poolLiquidityShare));
+        flag.title = 'Position value ÷ DEX liquidity of the token on Solana: the larger it is, the more a sale would move the price.';
+        liquidityCell = el('span', 'wallet-cell');
+        liquidityCell.appendChild(liquidity);
+        liquidityCell.appendChild(flag);
+      }
+      cell(row, liquidityCell, 'num', rawNumber(p.liquidityUsd));
 
       var info = classes[p.liquidityClass];
       cell(row, badge(p.liquidityClass), null, info ? info.label : '');
-
-      var share;
-      if (usable(p.poolLiquidityShare)) {
-        share = el('span', 'wallet-share', 'Position = ' + poolShare(p.poolLiquidityShare) + ' of pool liquidity');
-      } else {
-        share = el('span', 'wallet-share muted', 'n/a');
-        share.title = !usable(p.valueUsd)
-          ? 'The value of the position is unknown.'
-          : 'The DEX liquidity of this token on Solana is unknown.';
-      }
-      cell(row, share, null, rawNumber(p.poolLiquidityShare));
 
       tbody.appendChild(row);
     });
@@ -392,8 +417,11 @@
 
     var notes = [];
     var listed = (others.top || []).length;
-    if (others.count > listed) { notes.push((others.count - listed) + ' more not listed'); }
-    if (others.withoutValueCount > 0) { notes.push(plural(others.withoutValueCount, 'token') + ' without a known value'); }
+    var small = others.smallCount || 0;
+    if (small > 0) {
+      notes.push(plural(small, 'token') + ' worth less than $1 or without a known value ' + (small === 1 ? 'is' : 'are') + ' hidden');
+    }
+    if (others.count - small > listed) { notes.push((others.count - small - listed) + ' more not listed'); }
     var more = byId('wallet-others-more');
     more.textContent = notes.join(' · ');
     more.hidden = notes.length === 0;
@@ -417,6 +445,7 @@
 
     resultBox.hidden = false;
     renderKpis(data);
+    byToken(positions);
     donut('wallet-by-type',
       data.byAssetType.map(function (g) { return assetType(g.key); }),
       data.byAssetType.map(function (g) { return g.valueUsd; }));

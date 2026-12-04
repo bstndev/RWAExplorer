@@ -225,8 +225,16 @@ code {
   gap: var(--gap);
 }
 
-.grid-2 > .card { margin-bottom: 0; }
-.grid-2 + * { margin-top: var(--gap); }
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--gap);
+}
+
+.grid-2 > .card,
+.grid-3 > .card { margin-bottom: 0; }
+.grid-2 + *,
+.grid-3 + * { margin-top: var(--gap); }
 
 /* ---------- KPI tiles ---------- */
 
@@ -700,9 +708,25 @@ select.input {
 .dash-movers .dash-subhead { margin-top: 0.25rem; }
 /* ---------- Wallet page (/wallet) ---------- */
 
+/* Two panes: paste an address | connect a wallet. Stacked on narrow screens. */
+.wallet-lookup {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.25rem 2rem;
+}
+
+.wallet-pane-connect { border-left: 1px solid var(--border); padding-left: 2rem; }
+.wallet-pane p { margin: 0.5rem 0 0; }
+
+@media (max-width: 760px) {
+  .wallet-lookup { grid-template-columns: minmax(0, 1fr); }
+  .wallet-pane-connect { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: 1rem; }
+}
+
+.wallet-lookup > noscript { grid-column: 1 / -1; }
 .wallet-label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
 .wallet-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.wallet-input { flex: 1 1 22rem; font-family: var(--mono); }
+.wallet-input { flex: 1 1 16rem; font-family: var(--mono); }
 .wallet-small { font-size: 0.85rem; }
 .wallet-field-error { color: var(--illiquid); font-size: 0.85rem; margin: 0.4rem 0 0; }
 
@@ -712,7 +736,6 @@ select.input {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin: 0.9rem 0 0.6rem;
 }
 
 .wallet-connect[hidden],
@@ -768,9 +791,10 @@ select.input {
 
 .wallet-suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 0; }
 .wallet-cell { display: flex; flex-direction: column; }
+.num .wallet-cell { align-items: flex-end; }
 .wallet-sub { color: var(--muted); font-size: 0.8rem; }
 .wallet-mark { color: var(--thin); margin-left: 0.1rem; cursor: help; }
-.wallet-share { white-space: nowrap; }
+.wallet-share { white-space: nowrap; color: var(--thin); cursor: help; }
 .wallet-others summary { cursor: pointer; font-weight: 600; }
 .wallet-others[open] summary { margin-bottom: 0.75rem; }
 /* ---------- Lists and detail pages (tokens, RWAs, issuers, methodology) ---------- */

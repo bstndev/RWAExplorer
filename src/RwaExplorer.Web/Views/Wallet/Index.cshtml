@@ -14,39 +14,43 @@
 </section>
 
 <section class="card wallet-lookup" aria-label="Choose a wallet">
-    <form id="wallet-form" class="wallet-form" novalidate>
-        <label for="wallet-address" class="wallet-label">Solana wallet address</label>
+    <form id="wallet-form" class="wallet-pane wallet-form" novalidate>
+        <label for="wallet-address" class="wallet-label">Solana address</label>
         <div class="wallet-row">
             <input id="wallet-address" class="input wallet-input" type="text" name="address" inputmode="text"
                    autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"
-                   placeholder="Paste a Solana address" aria-describedby="wallet-address-error wallet-privacy" />
+                   placeholder="Paste a Solana address" aria-describedby="wallet-address-error" />
             <button class="btn" type="submit">Analyze</button>
-            @if (Model.HasSamples)
-            {
-                <button class="btn btn-ghost" type="button" id="wallet-sample">Try with a sample wallet</button>
-            }
         </div>
         <p id="wallet-address-error" class="wallet-field-error" hidden></p>
+        @if (Model.HasSamples)
+        {
+            <p class="wallet-samples">
+                <button class="btn btn-ghost" type="button" id="wallet-sample">Try with a sample wallet</button>
+            </p>
+        }
     </form>
 
-    <div class="wallet-connect" id="wallet-connect" hidden>
-        <span class="muted">or connect a wallet:</span>
-        <div id="wallet-providers" class="wallet-providers"></div>
-        <p id="wallet-providers-none" class="muted wallet-small" hidden>
-            No Solana wallet extension detected in this browser (Phantom, Solflare, Backpack…). You can still paste an address.
+    <div class="wallet-pane wallet-pane-connect">
+        <span class="wallet-label">Connect wallet</span>
+        <div class="wallet-connect" id="wallet-connect" hidden>
+            <div id="wallet-providers" class="wallet-providers"></div>
+            <p id="wallet-providers-none" class="muted wallet-small" hidden>
+                No Solana wallet extension detected in this browser (Phantom, Solflare, Backpack…).
+            </p>
+        </div>
+
+        <div id="wallet-connected" class="wallet-connected" hidden>
+            <img id="wallet-connected-icon" class="wallet-icon" alt="" width="20" height="20" hidden />
+            <span>Connected with <strong id="wallet-connected-name"></strong>: <code id="wallet-connected-address"></code></span>
+            <button class="btn btn-ghost" type="button" id="wallet-disconnect">Disconnect</button>
+        </div>
+
+        <p class="muted wallet-small"
+           title="Only the public address is read. Nothing is ever signed or stored, and a connected wallet's address is never put in the page URL.">
+            Read-only: only the public address is shared.
         </p>
     </div>
-
-    <div id="wallet-connected" class="wallet-connected" hidden>
-        <img id="wallet-connected-icon" class="wallet-icon" alt="" width="20" height="20" hidden />
-        <span>Connected with <strong id="wallet-connected-name"></strong>: <code id="wallet-connected-address"></code></span>
-        <button class="btn btn-ghost" type="button" id="wallet-disconnect">Disconnect</button>
-    </div>
-
-    <p id="wallet-privacy" class="muted wallet-small">
-        Read-only: only the public address is used. No signature or transaction is ever requested, and nothing about
-        the wallet is stored. The address of a connected wallet is never put in the page URL.
-    </p>
     <noscript><p class="wallet-field-error">This page needs JavaScript to look up a wallet.</p></noscript>
 </section>
 
@@ -72,7 +76,11 @@
 
     <section class="kpis" id="wallet-kpis" aria-label="Key figures"></section>
 
-    <div class="grid-2">
+    <div class="grid-3">
+        <section class="card">
+            <h2>By token</h2>
+            <div class="chart chart-donut" id="wallet-by-token"></div>
+        </section>
         <section class="card">
             <h2>By asset type</h2>
             <div class="chart chart-donut" id="wallet-by-type"></div>
@@ -85,11 +93,6 @@
 
     <section class="card">
         <h2>RWA positions</h2>
-        <p class="muted wallet-small">
-            Value = amount × CoinGecko reference price (or the value reported with the balance when no reference price
-            is known). Pool share = position value ÷ DEX liquidity of the token on Solana: the larger it is, the more a
-            sale would move the price.
-        </p>
         <div class="table-wrap">
             <table class="table" id="wallet-positions" data-sortable>
                 <thead>
@@ -101,7 +104,6 @@
                         <th data-sort="num" class="num">Value</th>
                         <th data-sort="num" class="num">DEX liquidity</th>
                         <th data-sort="text">Liquidity</th>
-                        <th data-sort="num">Pool share</th>
                     </tr>
                 </thead>
                 <tbody></tbody>

@@ -15,8 +15,14 @@ public static class WalletExposureService
     /// <summary>Key of the group of positions whose asset type or issuer is not known.</summary>
     public const string UnknownKey = "unknown";
 
-    /// <summary>Number of "other tokens" listed individually.</summary>
-    public const int OtherTokensTopCount = 10;
+    /// <summary>Most "other tokens" listed individually.</summary>
+    public const int OtherTokensTopCount = 50;
+
+    /// <summary>
+    /// Other tokens worth less than this (USD), or of unknown value, are not listed: airdropped spam and dust would
+    /// bury the real holdings. They still count in <see cref="WalletOtherTokens.Count"/> and in the totals.
+    /// </summary>
+    public const double SmallBalanceUsd = 1;
 
     /// <param name="holdings">Balances of the wallet, one per mint (later duplicates of a mint are ignored).</param>
     /// <param name="rwaTokens">Known Solana RWA tokens; only those whose mint is held are used.</param>
@@ -157,8 +163,11 @@ public static class WalletExposureService
 
         double? value = SumKnown(sorted.Select(o => o.ValueUsd));
         int withoutValue = sorted.Count(o => o.ValueUsd == null);
-        List<WalletOtherToken> top = sorted.Take(OtherTokensTopCount).ToList();
-        return new WalletOtherTokens(sorted.Count, value, withoutValue, top);
+        List<WalletOtherToken> listable = sorted
+            .Where(o => o.ValueUsd != null && o.ValueUsd.Value >= SmallBalanceUsd)
+            .ToList();
+        List<WalletOtherToken> top = listable.Take(OtherTokensTopCount).ToList();
+        return new WalletOtherTokens(sorted.Count, value, withoutValue, sorted.Count - listable.Count, top);
     }
 
     private static double? WalletTotal(double? rwaValue, double? otherValue)

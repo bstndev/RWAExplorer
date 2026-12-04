@@ -220,17 +220,39 @@ public class WalletExposureServiceTests
     public void Other_tokens_list_is_capped_and_sorted()
     {
         var holdings = new List<WalletHolding>();
-        for (int i = 0; i < 15; i++)
+        for (int i = 1; i <= 60; i++)
         {
             holdings.Add(Hold("Other" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture), 1, valueUsd: i));
         }
 
         WalletExposure exposure = WalletExposureService.Compute(holdings, Catalog);
 
-        Assert.Equal(15, exposure.OtherTokens.Count);
-        Assert.Equal(105, exposure.OtherTokens.ValueUsd);
+        Assert.Equal(60, exposure.OtherTokens.Count);
+        Assert.Equal(1_830, exposure.OtherTokens.ValueUsd);
+        Assert.Equal(0, exposure.OtherTokens.SmallCount);
         Assert.Equal(WalletExposureService.OtherTokensTopCount, exposure.OtherTokens.Top.Count);
-        Assert.Equal("Other14", exposure.OtherTokens.Top[0].Mint);
+        Assert.Equal("Other60", exposure.OtherTokens.Top[0].Mint);
+    }
+
+    [Fact]
+    public void Other_tokens_below_one_dollar_or_without_value_are_counted_but_not_listed()
+    {
+        var holdings = new[]
+        {
+            Hold(SolMint, 10, valueUsd: 1_500),
+            Hold(UsdcMint, 1, valueUsd: 1), // exactly the threshold: listed
+            Hold("Dust1", 1_000, valueUsd: 0.99),
+            Hold("Dust2", 5, valueUsd: 0),
+            Hold("Spam", 1_000_000), // no value
+        };
+
+        WalletExposure exposure = WalletExposureService.Compute(holdings, Catalog);
+
+        Assert.Equal(5, exposure.OtherTokens.Count);
+        Assert.Equal(1_501.99, exposure.OtherTokens.ValueUsd!.Value, 9);
+        Assert.Equal(1, exposure.OtherTokens.WithoutValueCount);
+        Assert.Equal(3, exposure.OtherTokens.SmallCount);
+        Assert.Equal(new[] { SolMint, UsdcMint }, exposure.OtherTokens.Top.Select(o => o.Mint));
     }
 
     [Fact]
