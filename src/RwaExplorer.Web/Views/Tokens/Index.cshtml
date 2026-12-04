@@ -1,0 +1,71 @@
+@model TokenListModel
+@{
+    ViewData["Title"] = "Solana RWA tokens";
+    TokenListFilter f = Model.Filter;
+    string? classKey = f.LiquidityClass == null ? null : TokenCatalog.ClassKey(f.LiquidityClass.Value);
+}
+
+<section class="page-head">
+    <h1>Tokens</h1>
+    <p class="lead">Every tokenized real-world asset on Solana: one row per mint. Filter, sort, then open a token for its pools and depth.</p>
+</section>
+
+<section class="card">
+    <form class="filters" method="get" action="/tokens" data-autosubmit>
+        @if (f.RwaId != null)
+        {
+            <input type="hidden" name="rwa" value="@f.RwaId" />
+        }
+        <select class="input" name="issuer" aria-label="Issuer">
+            <option value="">All issuers</option>
+            @foreach (FilterOption o in Model.Issuers)
+            {
+                <option value="@o.Value" selected="@(string.Equals(o.Value, f.IssuerId, StringComparison.OrdinalIgnoreCase))">@o.Label (@DisplayFormat.Count(o.Count))</option>
+            }
+        </select>
+        <select class="input" name="type" aria-label="Asset type">
+            <option value="">All asset types</option>
+            @foreach (FilterOption o in Model.AssetTypes)
+            {
+                <option value="@o.Value" selected="@(string.Equals(o.Value, f.AssetType, StringComparison.OrdinalIgnoreCase))">@o.Label (@DisplayFormat.Count(o.Count))</option>
+            }
+        </select>
+        <select class="input" name="class" aria-label="Liquidity class">
+            <option value="">All liquidity classes</option>
+            @foreach (FilterOption o in Model.Classes)
+            {
+                <option value="@o.Value" selected="@(o.Value == classKey)">@o.Label (@DisplayFormat.Count(o.Count))</option>
+            }
+        </select>
+        <input class="input filters-search" type="search" name="q" value="@f.Query" placeholder="Search token, RWA, issuer, mint…"
+               aria-label="Search tokens" data-filter-for="tokens" />
+        <button class="btn" type="submit">Apply</button>
+        @if (!f.IsEmpty)
+        {
+            <a class="btn btn-ghost" href="/tokens">Clear filters</a>
+        }
+    </form>
+
+    <p class="muted list-count">
+        @DisplayFormat.Count(Model.Rows.Count) of @DisplayFormat.Count(Model.TotalCount) tokens
+        @if (f.RwaId != null)
+        {
+            <span class="chip">RWA: <a href="@Links.Rwa(f.RwaId)">@(Model.RwaName ?? f.RwaId)</a></span>
+        }
+    </p>
+
+    @if (Model.Rows.Count == 0)
+    {
+        <partial name="_EmptyState" model="@(new EmptyStateModel("No token matches these filters.", "Clear filters", "/tokens"))" />
+    }
+    else
+    {
+        <partial name="_TokenTable" model="@(new TokenTableModel(Model.Rows, "tokens"))" />
+        <p class="attribution">Value: Solana supply × CoinGecko price, verified tokens only (<a href="/about#value">why some are left out</a>). Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+    }
+</section>
+
+@section Scripts {
+    <script src="~/js/table.js" asp-append-version="true"></script>
+    <script src="~/js/catalog.js" asp-append-version="true"></script>
+}

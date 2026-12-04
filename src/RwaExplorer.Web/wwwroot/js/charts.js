@@ -180,6 +180,7 @@ var RwaCharts = (function () {
   }
 
   // Values that are missing, not finite or not positive are left out (no slice for them).
+  // opts.colors (optional): one CSS variable name per value ('--tradable'…) instead of the categorical palette.
   function donut(canvas, labels, values, opts) {
     applyDefaults();
     opts = opts || {};
@@ -187,10 +188,12 @@ var RwaCharts = (function () {
     var colors = palette();
     var keptLabels = [];
     var keptValues = [];
+    var keptColors = [];
     for (var i = 0; i < values.length; i++) {
       if (values[i] !== null && isFinite(values[i]) && values[i] > 0) {
         keptLabels.push(labels[i]);
         keptValues.push(values[i]);
+        if (opts.colors) { keptColors.push(cssVar(opts.colors[i])); }
       }
     }
     if (!keptValues.length) {
@@ -198,7 +201,7 @@ var RwaCharts = (function () {
       return null;
     }
     var total = keptValues.reduce(function (a, b) { return a + b; }, 0);
-    var sliceColors = keptValues.map(function (_, k) { return k < colors.length ? colors[k] : cssVar('--chart-other'); });
+    var sliceColors = opts.colors ? keptColors : keptValues.map(function (_, k) { return k < colors.length ? colors[k] : cssVar('--chart-other'); });
 
     return new Chart(canvas, {
       type: 'doughnut',

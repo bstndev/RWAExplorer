@@ -1,0 +1,42 @@
+@model TokenDepth
+@* Per-pool ±2 % depth of one token. Stale and anomalous pools are listed but left out of the totals. *@
+<div class="table-wrap">
+    <table class="table table-compact">
+        <thead>
+            <tr>
+                <th>DEX</th>
+                <th>Paired with</th>
+                <th class="num">+2% depth</th>
+                <th class="num">−2% depth</th>
+                <th class="num">24h volume</th>
+                <th>In total</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (TokenDepthPool pool in Model.Pools)
+            {
+                <tr class="@(pool.IsStale || pool.IsAnomaly ? "row-excluded" : "")">
+                    <td>@(pool.MarketName ?? pool.MarketId ?? DisplayFormat.NotAvailable)</td>
+                    <td title="@pool.QuoteAddress">@CatalogFormat.QuoteAsset(pool.QuoteAddress)</td>
+                    <td class="num">@DisplayFormat.Usd(pool.CostToMoveUp2PctUsd)</td>
+                    <td class="num">@DisplayFormat.Usd(pool.CostToMoveDown2PctUsd)</td>
+                    <td class="num">@DisplayFormat.Usd(pool.Volume24hUsd)</td>
+                    <td>
+                        @if (pool.IsStale)
+                        {
+                            <span class="muted" title="CoinGecko marks this pool as stale: its depth is out of date">No, stale</span>
+                        }
+                        else if (pool.IsAnomaly)
+                        {
+                            <span class="muted" title="CoinGecko flags this pool's price as an anomaly">No, anomaly</span>
+                        }
+                        else
+                        {
+                            <span>Yes</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

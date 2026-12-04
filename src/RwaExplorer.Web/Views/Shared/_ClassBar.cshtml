@@ -1,0 +1,22 @@
+@model MarketAggregate
+@* Distribution of a group's tokens by liquidity class, as a thin bar (same colours as the dashboard). *@
+@{
+    var classes = new[]
+    {
+        (Class: LiquidityClass.Tradable, Count: Model.TradableCount),
+        (Class: LiquidityClass.Thin, Count: Model.ThinCount),
+        (Class: LiquidityClass.Illiquid, Count: Model.IlliquidCount),
+        (Class: LiquidityClass.NoData, Count: Model.NoLiquidityDataCount),
+    };
+    string summary = string.Join(", ", classes.Select(c => LiquidityText.Label(c.Class) + ": " + DisplayFormat.Count(c.Count)));
+}
+<div class="stackbar stackbar-mini" role="img" aria-label="@summary" title="@summary">
+    @foreach (var c in classes)
+    {
+        if (c.Count > 0 && Model.TokenCount > 0)
+        {
+            double share = 100.0 * c.Count / Model.TokenCount;
+            <span class="stackbar-seg seg-@LiquidityText.CssClass(c.Class)" style="width: @share.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)%"></span>
+        }
+    }
+</div>

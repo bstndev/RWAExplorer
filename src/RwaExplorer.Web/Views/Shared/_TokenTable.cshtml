@@ -1,0 +1,41 @@
+@model TokenTableModel
+@* Token table of the token list and the issuer page. Sorting and the text filter come from table.js. *@
+<div class="table-wrap">
+    <table class="table" id="@Model.TableId" data-sortable>
+        <thead>
+            <tr>
+                <th data-sort="text">Token</th>
+                <th data-sort="text">RWA</th>
+                @if (Model.ShowIssuer)
+                {
+                    <th data-sort="text">Issuer</th>
+                }
+                <th data-sort="text">Type</th>
+                <th data-sort="num" class="num">Price</th>
+                <th data-sort="num" class="num">Value</th>
+                <th data-sort="num" class="num">Liquidity</th>
+                <th data-sort="num" class="num">24h</th>
+                <th data-sort="text">Liquidity class</th>
+            </tr>
+        </thead>
+        <tbody>
+            @* Rows are not indented: the full list has more than a thousand of them, and indentation alone would add ~300 kB. *@
+            @foreach (TokenStateRow row in Model.Rows)
+            {
+                string issuerKey = string.IsNullOrWhiteSpace(row.IssuerId) ? MarketAggregator.UnknownKey : row.IssuerId;
+                bool unverified = row.TrustedValueUsd == null && row.ValueStatus == ValueStatus.Unverified;
+<tr>
+<td><a href="@Links.Token(row.Mint)">@CatalogFormat.Symbol(row.Symbol, row.RwaSymbol.ToUpperInvariant())</a>@if (!string.IsNullOrWhiteSpace(row.Name)) {<span class="cell-sub">@row.Name</span>}</td>
+<td><a href="@Links.Rwa(row.RwaId)">@row.RwaName</a></td>
+@if (Model.ShowIssuer) { if (issuerKey == MarketAggregator.UnknownKey) {<td class="muted">Unknown</td>} else {<td><a href="@Links.Issuer(issuerKey)">@CatalogPresenter.IssuerLabel(issuerKey, row.IssuerName)</a></td>} }
+<td><a class="link-quiet" href="@Links.Tokens("type", row.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(row.AssetType)</a></td>
+<td class="num" data-value="@DisplayFormat.Raw(row.PriceUsd)">@CatalogFormat.Price(row.PriceUsd)</td>
+@if (unverified) {<td class="num muted" data-value="" title="No global market cap to check this value: left out of totals">unverified</td>} else {<td class="num" data-value="@DisplayFormat.Raw(row.TrustedValueUsd)">@DisplayFormat.Usd(row.TrustedValueUsd)</td>}
+<td class="num" data-value="@DisplayFormat.Raw(row.UsableLiquidityUsd)">@DisplayFormat.Usd(row.UsableLiquidityUsd)</td>
+<td class="num @CatalogFormat.DeltaClass(row.PriceChange24hPct)" data-value="@DisplayFormat.Raw(row.PriceChange24hPct)">@DisplayFormat.Change(row.PriceChange24hPct)</td>
+<td data-value="@(row.LiquidityClass == LiquidityClass.NoData ? 4 : (int)row.LiquidityClass)"><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(row)" /></td>
+</tr>
+            }
+        </tbody>
+    </table>
+</div>

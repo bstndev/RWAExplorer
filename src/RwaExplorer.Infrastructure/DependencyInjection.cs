@@ -69,6 +69,10 @@ public static class DependencyInjection
         services.AddScoped<MatrixReader>();
         services.AddScoped<MarketStateReader>();
 
+        // Token, RWA and issuer pages (database only, except the live pools of a token page, cached 10 min)
+        services.AddScoped<CatalogReader>();
+        services.AddScoped<Pools.TokenPoolsReader>();
+
         // Background sync
         services.AddOptions<SyncOptions>().Bind(configuration.GetSection(SyncOptions.SectionName));
         services.AddScoped<ISyncJob, CatalogSyncJob>();
