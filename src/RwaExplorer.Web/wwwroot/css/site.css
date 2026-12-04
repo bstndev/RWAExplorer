@@ -478,3 +478,83 @@ select.input {
   .legend li { grid-template-columns: 5.5rem 3.5rem 1fr; }
   .kpi-value { font-size: 1.4rem; }
 }
+
+/* ---------- Lists and detail pages (tokens, RWAs, issuers, methodology) ---------- */
+
+.breadcrumb { margin: 0 0 0.25rem; color: var(--muted); font-size: 0.85rem; }
+.cell-sub { display: block; color: var(--muted); font-size: 0.8rem; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-quiet { color: var(--text); }
+.link-quiet:hover { color: var(--accent-strong); }
+.list-count { margin: 0 0 0.5rem; font-size: 0.85rem; }
+.filters-search { flex: 1 1 14rem; }
+
+.chip {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; min-width: 0; }
+.mint { word-break: break-all; }
+
+.range { display: flex; gap: 0.25rem; }
+.range .btn { padding: 0.25rem 0.6rem; font-size: 0.85rem; font-weight: 500; }
+.range .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); }
+
+.table-compact th,
+.table-compact td { padding: 0.3rem 0.5rem; }
+.row-excluded td { color: var(--muted); }
+
+.stackbar-mini { height: 0.5rem; margin: 0; min-width: 6rem; }
+.legend-compact { margin-top: 0.75rem; }
+.legend-compact li { grid-template-columns: 6rem 3rem 1fr; }
+
+.depth-version {
+  border-top: 1px solid var(--border);
+  padding: 0.5rem 0;
+}
+
+.depth-version summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+}
+
+.depth-version .table-wrap { margin-top: 0.5rem; }
+
+.prose { max-width: 80ch; }
+.prose h2 { margin-top: 0.25rem; }
+.prose h2 + p { margin-top: 0; }
+.prose ul,
+.prose ol { margin: 0 0 0.75rem; padding-left: 1.25rem; }
+.prose li { margin-bottom: 0.35rem; }
+
+.callout {
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 0.75rem 1rem;
+}
+
+.callout p:last-child { margin-bottom: 0; }
+.toc { line-height: 1.9; }
+
+@media (max-width: 640px) {
+  .facts { grid-template-columns: 1fr; }
+  .facts dt { margin-top: 0.35rem; }
+  .cell-sub { max-width: 18ch; }
+}

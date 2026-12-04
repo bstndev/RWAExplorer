@@ -1,0 +1,111 @@
+@model IssuerDetailModel
+@{
+    Issuer issuer = Model.Issuer;
+    ViewData["Title"] = issuer.Name + " on Solana";
+    MarketAggregate? a = Model.Aggregate;
+}
+
+<section class="page-head">
+    <p class="breadcrumb"><a href="/issuers">Issuers</a></p>
+    <h1>@issuer.Name</h1>
+    <p class="lead">Tokenized real-world assets issued by @issuer.Name on Solana.</p>
+</section>
+
+@if (a == null)
+{
+    <partial name="_EmptyState" model="@(new EmptyStateModel("This issuer has no Solana token with market data.", "Browse all issuers", "/issuers"))" />
+}
+else
+{
+    var tiles = new List<KpiTileModel>
+    {
+        new KpiTileModel("Value on Solana", a.TokenCount > a.TokensWithoutTrustedValue ? DisplayFormat.Usd(a.ValueUsd) : DisplayFormat.NotAvailable,
+            a.TokensWithoutTrustedValue > 0 ? DisplayFormat.Count(a.TokensWithoutTrustedValue) + " tokens without a verified value left out" : "All tokens verified", "/about#value"),
+        new KpiTileModel("DEX liquidity", DisplayFormat.Usd(a.LiquidityUsd), "Liquidity / value: " + DisplayFormat.Ratio(a.LiquidityRatio)),
+        new KpiTileModel("Tokens", DisplayFormat.Count(a.TokenCount), DisplayFormat.Count(a.RwaCount) + " RWAs", Links.Tokens("issuer", issuer.Id)),
+        new KpiTileModel("Tradable", DisplayFormat.Count(a.TradableCount), "tokens with enough DEX liquidity", "/tokens?issuer=" + Uri.EscapeDataString(issuer.Id) + "&class=tradable"),
+    };
+
+    <section class="kpis" aria-label="Key figures">
+        @foreach (KpiTileModel tile in tiles)
+        {
+            <partial name="_KpiTile" model="tile" />
+        }
+    </section>
+
+    <div class="grid-2">
+        <section class="card">
+            <h2>Tokens by liquidity class</h2>
+            <div class="chart chart-donut">
+                <canvas id="issuer-classes" aria-label="Tokens by liquidity class"></canvas>
+            </div>
+            <ul class="legend legend-compact">
+                @foreach (FilterOption o in CatalogPresenter.ClassOptions(Model.Rows))
+                {
+                    LiquidityClass c = TokenCatalog.ParseClass(o.Value) ?? LiquidityClass.NoData;
+                    <li>
+                        <partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(c))" />
+                        <a class="num" href="/tokens?issuer=@Uri.EscapeDataString(issuer.Id)&amp;class=@o.Value">@DisplayFormat.Count(o.Count)</a>
+                        <span class="muted">@LiquidityText.Definition(c)</span>
+                    </li>
+                }
+            </ul>
+        </section>
+        <section class="card">
+            <h2>By asset type</h2>
+            <div class="table-wrap">
+                <table class="table" id="issuer-types" data-sortable>
+                    <thead>
+                        <tr>
+                            <th data-sort="text">Type</th>
+                            <th data-sort="num" class="num">Tokens</th>
+                            <th data-sort="num" class="num">Value</th>
+                            <th data-sort="num" class="num">Liquidity</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (MarketAggregate t in Model.ByAssetType)
+                        {
+                            <tr>
+                                <td><a href="/tokens?issuer=@Uri.EscapeDataString(issuer.Id)&amp;type=@Uri.EscapeDataString(t.Key)">@DisplayFormat.AssetType(t.Key)</a></td>
+                                <td class="num" data-value="@t.TokenCount">@DisplayFormat.Count(t.TokenCount)</td>
+                                <td class="num" data-value="@DisplayFormat.Raw(t.ValueUsd)">@DisplayFormat.Usd(t.ValueUsd)</td>
+                                <td class="num" data-value="@DisplayFormat.Raw(t.LiquidityUsd)">@DisplayFormat.Usd(t.LiquidityUsd)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <section class="card">
+        <div class="card-head">
+            <h2>Tokens</h2>
+            <input class="input" type="search" placeholder="Filter…" data-filter-for="issuer-tokens" aria-label="Filter tokens" />
+        </div>
+        <partial name="_TokenTable" model="@(new TokenTableModel(Model.Rows, "issuer-tokens", false))" />
+        <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+    </section>
+
+    <script type="application/json" id="issuer-classes-data">@Json.Serialize(new
+    {
+        labels = new[] { "Tradable", "Thin", "Illiquid", "No data" },
+        values = new[] { a.TradableCount, a.ThinCount, a.IlliquidCount, a.NoLiquidityDataCount },
+    })</script>
+}
+
+@section Scripts {
+    <script src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/charts.js" asp-append-version="true"></script>
+    <script src="~/js/table.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            var data = document.getElementById('issuer-classes-data');
+            if (data) {
+                var d = JSON.parse(data.textContent);
+                RwaCharts.donut(document.getElementById('issuer-classes'), d.labels, d.values, { format: 'number', colors: ['--tradable', '--thin', '--illiquid', '--nodata'] });
+            }
+        })();
+    </script>
+}

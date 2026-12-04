@@ -1,0 +1,274 @@
+@model TokenDetailModel
+@{
+    Token token = Model.Token;
+    TokenStateRow? s = Model.State;
+    string symbol = CatalogFormat.Symbol(token.Symbol, token.Rwa?.Symbol.ToUpperInvariant() ?? "Token");
+    string rwaName = token.Rwa?.Name ?? token.RwaId;
+    string title = symbol;
+    if (!string.IsNullOrWhiteSpace(token.Name))
+    {
+        title = symbol + " · " + token.Name;
+    }
+    ViewData["Title"] = title;
+    RwaVersion? me = Model.Versions.Versions.FirstOrDefault(v => v.Token.TokenId == token.Id);
+    List<RwaVersion> others = Model.Versions.Versions.Where(v => v.Token.TokenId != token.Id).ToList();
+    TokenDepth? depth = Model.Depth;
+}
+
+<section class="page-head">
+    <p class="breadcrumb"><a href="/tokens">Tokens</a> / <a href="@Links.Rwa(token.RwaId)">@rwaName</a></p>
+    <h1>@title</h1>
+    <p class="lead">
+        A Solana version of <a href="@Links.Rwa(token.RwaId)">@rwaName</a>
+        @if (token.Issuer != null)
+        {
+            <text> issued by <a href="@Links.Issuer(token.Issuer.Id)">@token.Issuer.Name</a></text>
+        }
+        @if (token.Rwa != null)
+        {
+            <text> · <a href="@Links.Tokens("type", token.Rwa.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(token.Rwa.AssetType)</a></text>
+        }
+        @if (s != null)
+        {
+            <text> · </text><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(s)" />
+        }
+    </p>
+</section>
+
+@if (s == null)
+{
+    <partial name="_EmptyState" model="@(new EmptyStateModel("No market data for this token yet: the next market sync will add it."))" />
+}
+else
+{
+    string valueHint = "Solana supply × CoinGecko price";
+    if (s.TrustedValueUsd == null && s.ValueStatus == ValueStatus.Unverified)
+    {
+        valueHint = "Unverified: no global market cap to check it against";
+    }
+    else if (s.ValueStatus == ValueStatus.Capped)
+    {
+        valueHint = "Capped to the coin's global market cap";
+    }
+    else if (s.TrustedValueUsd == null)
+    {
+        valueHint = "Unknown: no supply or price";
+    }
+
+    string depthValue = DisplayFormat.NotAvailable;
+    string depthHint = "No depth data yet";
+    if (depth != null)
+    {
+        depthValue = DisplayFormat.Usd(depth.CostToMoveUp2PctUsd) + " / " + DisplayFormat.Usd(depth.CostToMoveDown2PctUsd);
+        depthHint = "To move the price +2% / −2%";
+    }
+
+    string deviationHint = "Only version of this RWA on Solana";
+    if (others.Count > 0)
+    {
+        deviationHint = "vs median of " + DisplayFormat.Count(Model.Versions.Versions.Count) + " versions (" + CatalogFormat.Price(Model.Versions.MedianPriceUsd) + ")";
+    }
+
+    var tiles = new List<KpiTileModel>
+    {
+        new KpiTileModel("Price", CatalogFormat.Price(s.PriceUsd), "Onchain " + CatalogFormat.Price(s.OnchainPriceUsd) + (s.PriceAnomaly ? " (far from reference)" : "") + " · 24h " + DisplayFormat.Change(s.PriceChange24hPct)),
+        new KpiTileModel("Value on Solana", s.TrustedValueUsd == null ? DisplayFormat.NotAvailable : DisplayFormat.Usd(s.TrustedValueUsd), valueHint, "/about#value"),
+        new KpiTileModel("DEX liquidity", DisplayFormat.Usd(s.UsableLiquidityUsd), "24h volume " + DisplayFormat.Usd(s.Volume24hUsd) + " · liq. / value " + DisplayFormat.Ratio(s.TrustedValueUsd > 0 ? s.UsableLiquidityUsd / s.TrustedValueUsd : null)),
+        new KpiTileModel("Price vs other versions", others.Count > 0 && me != null ? CatalogFormat.Deviation(me.DeviationVsMedian) : DisplayFormat.NotAvailable, deviationHint),
+        new KpiTileModel("±2% depth", depthValue, depthHint, "#depth"),
+    };
+
+    <section class="kpis" aria-label="Key figures">
+        @foreach (KpiTileModel tile in tiles)
+        {
+            <partial name="_KpiTile" model="tile" />
+        }
+    </section>
+}
+
+<section class="card">
+    <h2>Identity</h2>
+    <dl class="facts">
+        <dt>Mint address</dt>
+        <dd><code class="mint">@token.Address</code></dd>
+        <dt>Links</dt>
+        <dd>
+            <a href="@Links.Solscan(token.Address)" target="_blank" rel="noopener">Solscan</a>
+            · <a href="@Links.CoinGecko(token.CoinGeckoCoinId, token.Address)" target="_blank" rel="noopener">@(string.IsNullOrWhiteSpace(token.CoinGeckoCoinId) ? "GeckoTerminal" : "CoinGecko")</a>
+            · <a href="@Links.MatrixRow(token.RwaId)">@rwaName in the matrix</a>
+        </dd>
+        @if (s != null)
+        {
+            <dt>Snapshot</dt>
+            <dd>@DisplayFormat.DateTimeUtc(s.SnapshotAtUtc)</dd>
+        }
+    </dl>
+</section>
+
+<section class="card">
+    <div class="card-head">
+        <h2>Price and value</h2>
+        <div class="range" role="group" aria-label="Period" data-range-for="token-history">
+            <button type="button" class="btn btn-ghost" data-days="7">7 d</button>
+            <button type="button" class="btn btn-ghost" data-days="30" aria-pressed="true">30 d</button>
+            <button type="button" class="btn btn-ghost" data-days="90">90 d</button>
+        </div>
+    </div>
+    <p class="muted">One point per market sync. A missing sync leaves a gap; nothing is interpolated.</p>
+    <div class="grid-2" id="token-history">
+        <div>
+            <h3>Price</h3>
+            <div class="chart" data-series="price" data-format="usd"></div>
+        </div>
+        <div>
+            <h3>Verified value on Solana</h3>
+            <div class="chart" data-series="value" data-format="usd"></div>
+        </div>
+    </div>
+    <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+</section>
+<script type="application/json" id="token-history-data">@Json.Serialize(new
+{
+    price = new[] { CatalogPresenter.Series(symbol, Model.History, p => p.PriceUsd) },
+    value = new[] { CatalogPresenter.Series(symbol, Model.History, p => p.ValueUsd) },
+})</script>
+
+<section class="card" id="depth">
+    <h2>Market depth (±2%)</h2>
+    @if (depth == null)
+    {
+        <p class="muted">Depth: n/a. No depth has been fetched for this token yet.</p>
+    }
+    else
+    {
+        <p>
+            It takes <strong>@DisplayFormat.Usd(depth.CostToMoveUp2PctUsd)</strong> of buying to push the price up 2%,
+            and <strong>@DisplayFormat.Usd(depth.CostToMoveDown2PctUsd)</strong> of selling to push it down 2%,
+            summed over @DisplayFormat.Count(depth.CountedPoolCount) of @DisplayFormat.Count(depth.PoolCount) pools (stale and anomalous pools left out).
+        </p>
+        <p class="muted">Depth as of @DisplayFormat.DateTimeUtc(DateTime.SpecifyKind(depth.FetchedAtUtc, DateTimeKind.Utc)).</p>
+        @if (depth.Pools.Count > 0)
+        {
+            <partial name="_DepthPools" model="depth" />
+        }
+    }
+</section>
+
+<section class="card">
+    <h2>DEX pools</h2>
+    @if (Model.Pools.Status == RwaExplorer.Infrastructure.Pools.TokenPoolsStatus.NotConfigured)
+    {
+        <p class="muted">Pools: n/a. Live pool data needs a CoinGecko API key, which this deployment does not have.</p>
+    }
+    else if (Model.Pools.Status == RwaExplorer.Infrastructure.Pools.TokenPoolsStatus.Unavailable)
+    {
+        <p class="muted">Pools: n/a. CoinGecko could not be reached; try again in a few minutes.</p>
+    }
+    else if (Model.Pools.Pools.Count == 0)
+    {
+        <p class="muted">No DEX pool found for this token on Solana.</p>
+    }
+    else
+    {
+        <p class="muted">
+            Live from GeckoTerminal, fetched @DisplayFormat.DateTimeUtc(Model.Pools.FetchedAtUtc!.Value)
+            @if (Model.Pools.IsFallback)
+            {
+                <text>(last known: the latest call failed)</text>
+            }
+        </p>
+        <div class="table-wrap">
+            <table class="table table-compact" id="pools" data-sortable>
+                <thead>
+                    <tr>
+                        <th data-sort="text">Pool</th>
+                        <th data-sort="num" class="num" title="Price of this token in the pool; n/a when the token is the quote side">Price</th>
+                        <th data-sort="num" class="num">Reserve</th>
+                        <th data-sort="num" class="num">24h volume</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (RwaExplorer.Infrastructure.Pools.TokenPool pool in Model.Pools.Pools)
+                    {
+                        <tr>
+                            <td>
+                                @if (string.IsNullOrWhiteSpace(pool.Address))
+                                {
+                                    @(pool.Name ?? DisplayFormat.NotAvailable)
+                                }
+                                else
+                                {
+                                    <a href="@Links.GeckoTerminalPool(pool.Address)" target="_blank" rel="noopener">@(pool.Name ?? CatalogFormat.ShortAddress(pool.Address))</a>
+                                }
+                            </td>
+                            @{ double? poolPrice = CatalogPresenter.PoolPrice(pool, token.Symbol); }
+                            <td class="num" data-value="@DisplayFormat.Raw(poolPrice)">@CatalogFormat.Price(poolPrice)</td>
+                            <td class="num" data-value="@DisplayFormat.Raw(pool.ReserveUsd)">@DisplayFormat.Usd(pool.ReserveUsd)</td>
+                            <td class="num" data-value="@DisplayFormat.Raw(pool.Volume24hUsd)">@DisplayFormat.Usd(pool.Volume24hUsd)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="card">
+    <div class="card-head">
+        <h2>Other versions of @rwaName</h2>
+        <a href="@Links.Rwa(token.RwaId)">Compare all versions</a>
+    </div>
+    @if (others.Count == 0)
+    {
+        <p class="muted">This is the only Solana version of @rwaName.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table" id="versions" data-sortable>
+                <thead>
+                    <tr>
+                        <th data-sort="text">Token</th>
+                        <th data-sort="text">Issuer</th>
+                        <th data-sort="num" class="num">Price</th>
+                        <th data-sort="num" class="num">vs median</th>
+                        <th data-sort="num" class="num">Value</th>
+                        <th data-sort="num" class="num">Liquidity</th>
+                        <th data-sort="text">Liquidity class</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (RwaVersion v in others)
+                    {
+                        TokenStateRow t = v.Token;
+                        <tr>
+                            <td><a href="@Links.Token(t.Mint)">@CatalogFormat.Symbol(t.Symbol, t.RwaSymbol.ToUpperInvariant())</a> <span class="cell-sub">@t.Name</span></td>
+                            <td>
+                                @if (string.IsNullOrWhiteSpace(t.IssuerId))
+                                {
+                                    <span class="muted">Unknown</span>
+                                }
+                                else
+                                {
+                                    <a href="@Links.Issuer(t.IssuerId)">@CatalogPresenter.IssuerLabel(t.IssuerId, t.IssuerName)</a>
+                                }
+                            </td>
+                            <td class="num" data-value="@DisplayFormat.Raw(t.PriceUsd)">@CatalogFormat.Price(t.PriceUsd)</td>
+                            <td class="num" data-value="@DisplayFormat.Raw(v.DeviationVsMedian)">@CatalogFormat.Deviation(v.DeviationVsMedian)</td>
+                            <td class="num" data-value="@DisplayFormat.Raw(t.TrustedValueUsd)">@DisplayFormat.Usd(t.TrustedValueUsd)</td>
+                            <td class="num" data-value="@DisplayFormat.Raw(t.UsableLiquidityUsd)">@DisplayFormat.Usd(t.UsableLiquidityUsd)</td>
+                            <td><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(t)" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/charts.js" asp-append-version="true"></script>
+    <script src="~/js/table.js" asp-append-version="true"></script>
+    <script src="~/js/catalog.js" asp-append-version="true"></script>
+}
