@@ -5,6 +5,7 @@ using Microsoft.Extensions.Http.Resilience;
 using RwaExplorer.Infrastructure.CoinGecko;
 using RwaExplorer.Infrastructure.Persistence;
 using RwaExplorer.Infrastructure.Sync;
+using RwaExplorer.Infrastructure.Wallet;
 
 namespace RwaExplorer.Infrastructure;
 
@@ -69,6 +70,10 @@ public static class DependencyInjection
         services.AddScoped<ISyncJob, MarketSyncJob>();
         services.AddSingleton<SyncRunner>();
         services.AddHostedService<SyncHostedService>();
+
+        // Wallet exposure: computed on request, cached in memory only (never in the database).
+        services.AddMemoryCache();
+        services.AddScoped<IWalletReader, WalletReader>();
 
         return services;
     }

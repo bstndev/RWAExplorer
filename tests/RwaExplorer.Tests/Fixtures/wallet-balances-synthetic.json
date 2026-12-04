@@ -1,0 +1,82 @@
+{
+  "data": {
+    "id": "FakeWa11etAddress11111111111111111111111111",
+    "type": "wallet_balances",
+    "attributes": {
+      "wallet_address": "FakeWa11etAddress11111111111111111111111111",
+      "total_value_usd": "8735.5",
+      "balances": [
+        {
+          "network": "solana",
+          "address": "5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW",
+          "token_type": "spl",
+          "name": "PAX Gold",
+          "symbol": "PAXG",
+          "decimals": 6,
+          "coingecko_coin_id": "pax-gold",
+          "balance": "1.25",
+          "price_usd": "3990",
+          "value_usd": "4987.5",
+          "h24_price_change_percentage": "0.4",
+          "total_reserve_in_usd": "150000"
+        },
+        {
+          "network": "solana",
+          "address": "AymATz4TCL9sWNEEV9Kvyz45CHVhDZ6kUgjTJPzLpU9P",
+          "token_type": "spl",
+          "name": "Tether Gold",
+          "symbol": "XAUt0",
+          "decimals": 6,
+          "coingecko_coin_id": "tether-gold-tokens",
+          "balance": "0.5",
+          "price_usd": "3980",
+          "value_usd": "1990",
+          "h24_price_change_percentage": "0.3",
+          "total_reserve_in_usd": "1000000"
+        },
+        {
+          "network": "solana",
+          "address": "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
+          "token_type": "spl",
+          "name": "NVIDIA xStock",
+          "symbol": "NVDAx",
+          "decimals": 8,
+          "coingecko_coin_id": null,
+          "balance": "3",
+          "price_usd": "180",
+          "value_usd": "540",
+          "h24_price_change_percentage": null,
+          "total_reserve_in_usd": "40000"
+        },
+        {
+          "network": "solana",
+          "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "token_type": "spl",
+          "name": "USD Coin",
+          "symbol": "USDC",
+          "decimals": 6,
+          "coingecko_coin_id": "usd-coin",
+          "balance": "918",
+          "price_usd": "1",
+          "value_usd": "918",
+          "h24_price_change_percentage": "0",
+          "total_reserve_in_usd": null
+        },
+        {
+          "network": "solana",
+          "address": "So11111111111111111111111111111111111111112",
+          "token_type": "native",
+          "name": "Solana",
+          "symbol": "SOL",
+          "decimals": 9,
+          "coingecko_coin_id": "solana",
+          "balance": "2",
+          "price_usd": "150",
+          "value_usd": "300",
+          "h24_price_change_percentage": "-1.2",
+          "total_reserve_in_usd": null
+        }
+      ]
+    }
+  }
+}

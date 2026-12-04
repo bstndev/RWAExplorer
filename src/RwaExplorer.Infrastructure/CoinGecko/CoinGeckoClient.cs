@@ -33,7 +33,7 @@ public interface ICoinGeckoClient
     Task<IReadOnlyList<OnchainTokenDto>> GetSolanaTokensAsync(IReadOnlyCollection<string> mints, CancellationToken ct = default);
     Task<IReadOnlyList<OnchainPoolDto>> GetSolanaTokenPoolsAsync(string mint, CancellationToken ct = default);
 
-    /// <summary>Analyst+ only.</summary>
+    /// <summary>Analyst+ only. One page of <see cref="CoinGeckoClient.WalletBalancesPerPage"/> balances.</summary>
     Task<WalletBalancesDto?> GetSolanaWalletBalancesAsync(string walletAddress, int page = 1, CancellationToken ct = default);
 }
 
@@ -41,6 +41,9 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
 {
     /// <summary>CoinGecko error code for "endpoint not available on your plan".</summary>
     private const string PlanRestrictedErrorCode = "10005";
+
+    /// <summary>Page size requested from the wallet balances endpoint: a shorter page is the last one.</summary>
+    public const int WalletBalancesPerPage = 100;
 
     private readonly HttpClient _http;
     private readonly CoinGeckoOptions _options;
@@ -179,7 +182,7 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
         RequirePro("onchain/wallets/{address}/balances");
         ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
         WalletBalancesEnvelope? envelope = await GetAsync<WalletBalancesEnvelope>(
-            Invariant($"onchain/wallets/{Escape(walletAddress)}/balances?networks=solana&per_page=100&page={page}"), ct).ConfigureAwait(false);
+            Invariant($"onchain/wallets/{Escape(walletAddress)}/balances?networks=solana&per_page={WalletBalancesPerPage}&page={page}"), ct).ConfigureAwait(false);
         return envelope?.Data?.Attributes;
     }
 
