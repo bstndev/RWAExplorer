@@ -1,0 +1,140 @@
+@model AboutModel
+@{
+    ViewData["Title"] = "Methodology";
+    ValueCoverage c = Model.Coverage;
+    LiquidityThresholds t = Model.Thresholds;
+    ValuationSettings v = Model.Valuation;
+}
+
+<section class="page-head">
+    <h1>Methodology</h1>
+    <p class="lead">How every number on RWAExplorer is computed, where the data comes from, and what is left out on purpose.</p>
+</section>
+
+<nav class="card toc" aria-label="On this page">
+    <a href="#value">Value</a> · <a href="#liquidity">Liquidity</a> · <a href="#classes">Liquidity classes</a> ·
+    <a href="#depth">Depth ±2%</a> · <a href="#deviation">Deviation vs median</a> · <a href="#freshness">Data freshness</a> ·
+    <a href="#sources">Sources</a>
+</nav>
+
+<section class="card prose" id="value">
+    <h2>Tokenized value on Solana</h2>
+    <p>
+        The value of a token is its <strong>Solana supply × a reference price</strong>. The reference price is, in order:
+        the CoinGecko price of the token's coin, else the aggregated tokenized price of its underlying RWA, else its onchain
+        DEX price, but only when the token holds at least @DisplayFormat.UsdRound(v.OnchainFallbackMinLiquidityUsd) of DEX liquidity:
+        nearly empty pools produce absurd prices.
+    </p>
+    <p>
+        The Solana supply can include pre-minted or bridge inventory, so the value is checked against the coin's global
+        market cap (all chains). Above it (with a @DisplayFormat.Ratio(v.CapTolerance) tolerance), the value is
+        <strong>capped</strong> to the market cap. Without a market cap to check against, the value is
+        <strong>unverified</strong> and left out of every total.
+    </p>
+    <div class="callout">
+        <p>
+            <strong>@DisplayFormat.Count(c.Excluded) of @DisplayFormat.Count(c.Total) tokens</strong> have no verified value and are
+            left out of the totals (@DisplayFormat.Usd(Model.Totals.ValueUsd) for the @DisplayFormat.Count(c.Verified) verified tokens):
+        </p>
+        <ul>
+            <li>@DisplayFormat.Count(c.Unverified) are <strong>unverified</strong>: CoinGecko lists no global market cap for their coin, so a value that may count unissued supply cannot be ruled out.</li>
+            <li>@DisplayFormat.Count(c.NoData) have <strong>no value at all</strong>: no Solana supply, or no reference price we trust.</li>
+        </ul>
+        <p class="muted">Counting them at face value could inflate the market; they still appear in the token list, marked "unverified" or "n/a".</p>
+    </div>
+</section>
+
+<section class="card prose" id="liquidity">
+    <h2>Onchain liquidity</h2>
+    <p>
+        DEX liquidity is the total reserve, in US dollars, of the token's pools on Solana DEXs, as reported by CoinGecko's
+        onchain data (GeckoTerminal). The <strong>liquidity / value</strong> ratio compares the liquidity of the verified tokens
+        with their verified value only, so an unverified value can never inflate it.
+    </p>
+</section>
+
+<section class="card prose" id="classes">
+    <h2>Liquidity classes</h2>
+    <p>"Can you actually trade it?" Each token gets one class, from rules evaluated in this order (thresholds are inclusive):</p>
+    <ol>
+        <li>No DEX pool known: <partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(LiquidityClass.NoData))" /></li>
+        <li>Less than @DisplayFormat.UsdRound(t.MinVolume24hUsd) traded on Solana DEXs in 24 h (nobody is trading), or less than @DisplayFormat.UsdRound(t.ThinMinLiquidityUsd) of liquidity: <partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(LiquidityClass.Illiquid))" /></li>
+        <li>At least @DisplayFormat.UsdRound(t.TradableMinLiquidityUsd) of liquidity and at least @DisplayFormat.Ratio(t.TradableMinRatio) of the verified value (ratio not checked when the value is unknown): <partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(LiquidityClass.Tradable))" /></li>
+        <li>Otherwise: <partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(LiquidityClass.Thin))" /></li>
+    </ol>
+    <p class="muted">These thresholds were calibrated on real Solana RWA data and are read from the code that applies them.</p>
+</section>
+
+<section class="card prose" id="depth">
+    <h2>Market depth (±2%)</h2>
+    <p>
+        Depth is the amount of US dollars it takes to move a token's price up 2% (buying) or down 2% (selling). It comes from
+        CoinGecko's tickers of the RWA, which give this cost for each DEX pool. A token's depth is the <strong>sum over its
+        pools</strong>, because arbitrage moves every pool at once; pools that CoinGecko flags as <strong>stale</strong> or as a price
+        <strong>anomaly</strong> are listed but left out of the sum.
+    </p>
+    <p>
+        An unknown depth is shown as "n/a", never as $0. Depth is refreshed when a page asks for it and the stored figure is
+        older than @DisplayFormat.Count(Model.DepthMaxAgeMinutes) minutes; the page shows the last known depth with its date ("Depth as of …").
+    </p>
+</section>
+
+<section class="card prose" id="deviation">
+    <h2>Deviation vs median</h2>
+    <p>
+        When an RWA has several Solana versions (from different issuers, or several from one issuer), each version's price is compared
+        with the <strong>median price of the versions</strong>: (price − median) / median. The median resists one badly quoted version.
+        Versions without a price are left out of the median. A version is flagged as a <strong>price anomaly</strong> when its onchain DEX price
+        is more than @DisplayFormat.Ratio(v.AnomalyThreshold) away from its reference price.
+    </p>
+</section>
+
+<section class="card prose" id="freshness">
+    <h2>Data freshness</h2>
+    <p>
+        Market data:
+        @if (Model.DataAsOfUtc == null)
+        {
+            <text>none yet.</text>
+        }
+        else
+        {
+            <strong>as of @DisplayFormat.DateTimeUtc(Model.DataAsOfUtc.Value)</strong><text>.</text>
+        }
+        The catalog (issuers, RWAs and their Solana tokens) is refreshed daily, the market data (supply, prices, liquidity, volume)
+        hourly when the live instance runs. Each sync pass stores one snapshot per token: charts show these snapshots as they are,
+        with a gap where one is missing, never an interpolated or zero value.
+    </p>
+    @if (Model.Jobs.Count > 0)
+    {
+        <div class="table-wrap">
+            <table class="table table-compact">
+                <thead>
+                    <tr><th>Job</th><th>Last success</th><th class="num">Items</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (SyncState job in Model.Jobs)
+                    {
+                        <tr>
+                            <td>@job.JobName</td>
+                            <td>@(job.LastSucceededAtUtc == null ? DisplayFormat.NotAvailable : DisplayFormat.DateTimeUtc(DateTime.SpecifyKind(job.LastSucceededAtUtc.Value, DateTimeKind.Utc)))</td>
+                            <td class="num">@DisplayFormat.Count(job.LastItemCount)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="card prose" id="sources">
+    <h2>Sources</h2>
+    <p>
+        All market data comes from the <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>:
+        the RWA catalog (issuers, RWAs, their tokens), coin prices and market caps, RWA tickers with depth, and onchain Solana data
+        (token supply, DEX prices, pools, liquidity and volume, via GeckoTerminal). Token pages link to
+        <a href="https://solscan.io" target="_blank" rel="noopener">Solscan</a> to check a mint address onchain.
+    </p>
+    <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+    <p class="muted">Informational only. Not financial advice. See the <a href="/legal">legal notice</a>.</p>
+</section>
