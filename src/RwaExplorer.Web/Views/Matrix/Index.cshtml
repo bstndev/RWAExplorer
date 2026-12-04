@@ -3,7 +3,7 @@
     ViewData["Title"] = "RWA × issuer matrix";
     RwaIssuerMatrix matrix = Model.Matrix;
     MatrixFilter filter = Model.Filter;
-    var classes = new[] { LiquidityClass.Tradable, LiquidityClass.Thin, LiquidityClass.Illiquid, LiquidityClass.NoData };
+    IReadOnlyList<LiquidityClass> classes = MatrixQuery.LiquidityClasses;
 }
 
 <section class="page-head">
@@ -41,31 +41,52 @@ else
                     }
                 </select>
             </label>
-            <label class="mx-field">
-                <span class="muted">Issuer</span>
-                <select class="input" name="@MatrixQuery.IssuerKey">
-                    <option value="">All issuers</option>
-                    @foreach (MatrixFilterOption option in Model.Issuers)
-                    {
-                        <option value="@option.Value" selected="@(option.Value == filter.IssuerId)">@option.Label</option>
-                    }
-                </select>
-            </label>
+            <div class="mx-field">
+                <span class="muted" id="mx-issuers-label">Issuers</span>
+                <details class="mx-multi" data-matrix-deferred data-default-issuers="@(Model.UsesDefaultIssuers ? "true" : null)">
+                    <summary class="input" aria-describedby="mx-issuers-label">@Model.IssuerSummary</summary>
+                    <fieldset class="mx-menu" aria-labelledby="mx-issuers-label">
+                        <span class="mx-menu-head">
+                            <a href="@Model.AllIssuersUrl">All</a>
+                            <a href="@Model.DefaultIssuersUrl" title="Issuers with @MatrixPageModel.DefaultIssuerMinRwas or more RWAs on Solana">Default</a>
+                        </span>
+                        @foreach (MatrixFilterOption option in Model.Issuers)
+                        {
+                            <label class="mx-option">
+                                <input type="checkbox" name="@MatrixQuery.IssuerKey" value="@option.Value" checked="@Model.IsIssuerSelected(option.Value)" />
+                                <span>@option.Label</span>
+                            </label>
+                        }
+                    </fieldset>
+                </details>
+            </div>
             <label class="mx-check">
                 <input type="checkbox" name="@MatrixQuery.MultiIssuerKey" value="true" checked="@filter.MultiIssuerOnly" />
                 <span>2+ issuers only</span>
             </label>
+            <fieldset class="mx-field mx-liq">
+                <legend class="muted">Liquidity</legend>
+                <span class="mx-chips">
+                    @foreach (LiquidityClass c in classes)
+                    {
+                        <label class="mx-chip" title="@LiquidityText.Definition(c)">
+                            <input type="checkbox" name="@MatrixQuery.LiquidityKey" value="@TokenCatalog.ClassKey(c)" checked="@Model.IsLiquiditySelected(c)" />
+                            <span class="mx-swatch mx-@LiquidityText.CssClass(c)" aria-hidden="true"></span>
+                            @LiquidityText.Label(c)
+                        </label>
+                    }
+                </span>
+            </fieldset>
             @if (Model.ShowAll)
             {
                 <input type="hidden" name="@MatrixQuery.ShowAllKey" value="true" />
             }
-            <span class="mx-actions">
-                <button class="btn" type="submit">Apply</button>
-                @if (Model.IsFiltered)
-                {
+            @if (Model.IsFiltered)
+            {
+                <span class="mx-actions">
                     <a class="btn btn-ghost" href="/matrix">Clear</a>
-                }
-            </span>
+                </span>
+            }
         </form>
 
         @if (matrix.Rows.Count == 0)
@@ -130,7 +151,12 @@ else
                                     }
                                     else
                                     {
-                                        <td><a class="mx-cell mx-@LiquidityText.CssClass(cell.LiquidityClass)" href="/token/@Uri.EscapeDataString(cell.Main.Mint)" title="@MatrixCellText.Tooltip(cell, matrix.Columns[c].IssuerName)"><span class="mx-ticker">@MatrixCellText.Label(cell)</span>@if (cell.TokenCount > 1) {<span class="mx-more">+@(cell.TokenCount - 1)</span>}</a></td>
+                                        string cellClass = "mx-cell mx-" + LiquidityText.CssClass(cell.LiquidityClass);
+                                        if (Model.IsDimmed(cell))
+                                        {
+                                            cellClass += " mx-dim";
+                                        }
+                                        <td><a class="@cellClass" href="/token/@Uri.EscapeDataString(cell.Main.Mint)" title="@MatrixCellText.Tooltip(row, cell, matrix.Columns[c].IssuerName)">@if (row.IsMostLiquid(cell)) {<span class="mx-star" aria-hidden="true">★</span>}<span class="mx-ticker">@MatrixCellText.Label(cell)</span>@if (cell.TokenCount > 1) {<span class="mx-more">+@(cell.TokenCount - 1)</span>}</a></td>
                                     }
                                 }
                             </tr>
@@ -145,13 +171,8 @@ else
         }
 
         <ul class="mx-legend" aria-label="Legend">
-            @foreach (LiquidityClass c in classes)
-            {
-                <li title="@LiquidityText.Definition(c)">
-                    <span class="mx-swatch mx-@LiquidityText.CssClass(c)" aria-hidden="true"></span>
-                    @LiquidityText.Label(c)
-                </li>
-            }
+            <li>Colour: liquidity class of the token (filter above)</li>
+            <li><span class="mx-star" aria-hidden="true">★</span> most liquid version of the RWA on Solana</li>
             <li><span class="mx-swatch mx-swatch-none" aria-hidden="true"></span> No token from this issuer</li>
             <li><span class="mx-more">+n</span> more tokens from the same issuer</li>
         </ul>

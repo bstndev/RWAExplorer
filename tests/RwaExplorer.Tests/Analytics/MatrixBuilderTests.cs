@@ -162,23 +162,142 @@ public class MatrixBuilderTests
     }
 
     [Fact]
-    public void Issuer_filter_keeps_the_rwas_of_that_issuer_with_their_other_issuers()
+    public void Columns_are_sorted_by_rwa_count_then_value()
+    {
+        var tokens = new List<TokenStateRow>
+        {
+            // whale: 1 RWA, the largest value; broad: 3 RWAs; mid-a and mid-b: 2 RWAs each, mid-b worth more.
+            Token("gold", "whale", 1_000_000, 10),
+            Token("a", "broad", 1, 1),
+            Token("b", "broad", 1, 1),
+            Token("c", "broad", 1, 1),
+            Token("a", "mid-a", 10, 1),
+            Token("b", "mid-a", 10, 1),
+            Token("a", "mid-b", 50, 1),
+            Token("b", "mid-b", 50, 1),
+            Token("c", null, 9_999_999, 1),
+            Token("d", null, 1, 1),
+            Token("e", null, 1, 1),
+            Token("f", null, 1, 1),
+        };
+
+        RwaIssuerMatrix matrix = MatrixBuilder.Build(tokens, MatrixFilter.None);
+
+        // Tokens without issuer stay last, however many RWAs they cover.
+        Assert.Equal("broad,mid-b,mid-a,whale," + MarketAggregator.UnknownKey, Keys(matrix.Columns.Select(c => c.IssuerId)));
+    }
+
+    [Fact]
+    public void Issuer_filter_shows_only_the_selected_issuers_and_the_rwas_they_tokenize()
     {
         var tokens = new List<TokenStateRow>
         {
             Token("nvidia", "xstocks", 1_000, 100),
             Token("nvidia", "ondo", 500, 50),
+            Token("nvidia", "backpack", 200, 20),
             Token("tesla", "xstocks", 300, 30),
             Token("spy", "ondo", 3_000, 30),
             Token("gold", "paxos", 2_000, 100),
         };
 
-        RwaIssuerMatrix matrix = MatrixBuilder.Build(tokens, new MatrixFilter { IssuerId = "xstocks" });
+        RwaIssuerMatrix one = MatrixBuilder.Build(tokens, new MatrixFilter { IssuerIds = new List<string> { "xstocks" } });
+        RwaIssuerMatrix two = MatrixBuilder.Build(tokens, new MatrixFilter { IssuerIds = new List<string> { " ondo ", "xstocks", "", "ondo" } });
 
-        Assert.Equal("nvidia,tesla", Keys(matrix.Rows.Select(r => r.RwaId)));
-        // Column totals cover only the rows shown: ondo is 500 here, not 3,500.
-        Assert.Equal("xstocks,ondo", Keys(matrix.Columns.Select(c => c.IssuerId)));
-        Assert.Equal(500, matrix.Columns[1].ValueUsd);
+        Assert.Equal("nvidia,tesla", Keys(one.Rows.Select(r => r.RwaId)));
+        Assert.Equal("xstocks", Keys(one.Columns.Select(c => c.IssuerId)));
+        Assert.Single(one.Rows[0].Cells);
+        // Row totals still cover every version of the RWA, shown or not.
+        Assert.Equal(1_700, one.Rows[0].ValueUsd);
+        Assert.Equal(3, one.Rows[0].IssuerCount);
+
+        Assert.Equal("spy,nvidia,tesla", Keys(two.Rows.Select(r => r.RwaId)));
+        // Column totals cover only the rows shown.
+        Assert.Equal("ondo,xstocks", Keys(two.Columns.Select(c => c.IssuerId)));
+        Assert.Equal(3_500, two.Columns[0].ValueUsd);
+    }
+
+    [Fact]
+    public void Liquidity_filter_keeps_rows_with_a_matching_cell_and_their_other_cells()
+    {
+        var tokens = new List<TokenStateRow>
+        {
+            Token("nvidia", "xstocks", 1_000, 100, cls: LiquidityClass.Tradable),
+            Token("nvidia", "ondo", 500, 50, cls: LiquidityClass.Illiquid),
+            Token("tesla", "xstocks", 300, 30, cls: LiquidityClass.Thin),
+            // The cell's class is its main token's: Illiquid here, not Tradable.
+            Token("gold", "paxos", 2_000, 1, cls: LiquidityClass.Illiquid),
+            Token("gold", "paxos", 10, 1, cls: LiquidityClass.Tradable),
+        };
+        var filter = new MatrixFilter { LiquidityClasses = new[] { LiquidityClass.Tradable } };
+
+        RwaIssuerMatrix matrix = MatrixBuilder.Build(tokens, filter);
+
+        Assert.Equal("nvidia", Keys(matrix.Rows.Select(r => r.RwaId)));
+        Assert.NotNull(matrix.Rows[0].CellFor("ondo"));
+        Assert.True(filter.MatchesLiquidity(LiquidityClass.Tradable));
+        Assert.False(filter.MatchesLiquidity(LiquidityClass.Illiquid));
+        Assert.True(MatrixFilter.None.MatchesLiquidity(LiquidityClass.Illiquid));
+    }
+
+    [Fact]
+    public void Liquidity_filter_only_looks_at_the_selected_issuers()
+    {
+        var tokens = new List<TokenStateRow>
+        {
+            Token("nvidia", "xstocks", 1_000, 100, cls: LiquidityClass.Illiquid),
+            Token("nvidia", "ondo", 500, 50, cls: LiquidityClass.Tradable),
+        };
+        var filter = new MatrixFilter { IssuerIds = new List<string> { "xstocks" }, LiquidityClasses = new[] { LiquidityClass.Tradable } };
+
+        Assert.Empty(MatrixBuilder.Build(tokens, filter).Rows);
+    }
+
+    [Fact]
+    public void Marks_the_issuer_holding_the_most_liquidity_and_each_cell_share()
+    {
+        var tokens = new List<TokenStateRow>
+        {
+            Token("nvidia", "xstocks", 1_000, 300),
+            Token("nvidia", "ondo", 500, 200),
+            Token("nvidia", "ondo", 500, 200),
+            Token("nvidia", "kraken", 100, null),
+            Token("tesla", "xstocks", 300, 30),
+            Token("gold", "paxos", 100, 50),
+            Token("gold", "tether", 100, 50),
+            Token("spy", "ondo", 100, null),
+            Token("spy", "xstocks", 100, 0),
+        };
+
+        RwaIssuerMatrix matrix = MatrixBuilder.Build(tokens, MatrixFilter.None);
+        MatrixRow nvidia = matrix.Rows.Single(r => r.RwaId == "nvidia");
+
+        // Ondo's two tokens together (400) beat xStocks' single one (300).
+        Assert.Equal("ondo", nvidia.MostLiquidIssuerId);
+        Assert.True(nvidia.IsMostLiquid(nvidia.CellFor("ondo")!));
+        Assert.False(nvidia.IsMostLiquid(nvidia.CellFor("xstocks")!));
+        Assert.Equal(400.0 / 700.0, nvidia.LiquidityShare(nvidia.CellFor("ondo")!)!.Value, 6);
+        Assert.Null(nvidia.LiquidityShare(nvidia.CellFor("kraken")!));
+
+        // A single issuer, a tie, or no liquidity above 0: no mark.
+        Assert.Null(matrix.Rows.Single(r => r.RwaId == "tesla").MostLiquidIssuerId);
+        Assert.Null(matrix.Rows.Single(r => r.RwaId == "gold").MostLiquidIssuerId);
+        Assert.Null(matrix.Rows.Single(r => r.RwaId == "spy").MostLiquidIssuerId);
+    }
+
+    [Fact]
+    public void The_most_liquid_issuer_is_found_among_every_issuer_even_hidden_ones()
+    {
+        var tokens = new List<TokenStateRow>
+        {
+            Token("nvidia", "xstocks", 1_000, 100),
+            Token("nvidia", "ondo", 500, 900),
+        };
+
+        MatrixRow row = MatrixBuilder.Build(tokens, new MatrixFilter { IssuerIds = new List<string> { "xstocks" } }).Rows.Single();
+
+        Assert.Equal("ondo", row.MostLiquidIssuerId);
+        Assert.False(row.IsMostLiquid(row.Cells.Single()!));
+        Assert.Equal(0.1, row.LiquidityShare(row.Cells.Single()!)!.Value, 6);
     }
 
     [Fact]
@@ -210,7 +329,7 @@ public class MatrixBuilderTests
             Token("gold", "paxos", 2_000, 100, assetType: "commodity"),
         };
 
-        RwaIssuerMatrix matrix = MatrixBuilder.Build(tokens, new MatrixFilter { AssetType = " ", IssuerId = "" });
+        RwaIssuerMatrix matrix = MatrixBuilder.Build(tokens, new MatrixFilter { AssetType = " ", IssuerIds = new List<string> { "", " " } });
 
         Assert.Equal(2, matrix.Rows.Count);
     }

@@ -505,6 +505,87 @@ select.input {
 .mx-actions { display: flex; gap: 0.5rem; }
 .mx-count { font-size: 0.85rem; margin-bottom: 0.5rem; }
 
+/* Issuer picker: a <details> drop-down of checkboxes (applied when it closes, see matrix.js). */
+.mx-multi { position: relative; }
+.mx-multi > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 11rem;
+  max-width: 16rem;
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mx-multi > summary::-webkit-details-marker { display: none; }
+.mx-multi > summary::after { content: "▾"; color: var(--muted); flex: none; }
+.mx-multi[open] > summary { border-color: var(--accent); }
+.mx-multi > summary:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+
+.mx-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  max-height: 20rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.mx-menu-head {
+  display: flex;
+  gap: 0.9rem;
+  padding: 0.25rem 0.45rem 0.4rem;
+  margin-bottom: 0.2rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.mx-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mx-option:hover { background: var(--surface); }
+
+/* Liquidity filter: the legend's swatches as toggles. None ticked = every class. */
+.mx-liq { border: 0; margin: 0; padding: 0; min-width: 0; }
+.mx-liq > legend { padding: 0; margin-bottom: 0.15rem; float: left; width: 100%; }
+.mx-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; clear: both; }
+.mx-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.1rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+.mx-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.mx-chip:hover { background: var(--surface-2); }
+.mx-chip:has(input:focus-visible) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.mx-chip:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.mx-liq:has(input:checked) .mx-chip:not(:has(input:checked)) { opacity: 0.5; }
+
 /* Scrolls both ways inside the card, so the header row and the RWA column can stay in view. */
 .mx-wrap {
   overflow: auto;
@@ -606,7 +687,16 @@ select.input {
   background: color-mix(in srgb, var(--cell, var(--nodata)) 55%, var(--surface));
 }
 
-.mx-ticker { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* A cell whose class is not selected by the liquidity filter: kept, so the row's alternatives stay readable. */
+.mx-cell.mx-dim { opacity: 0.3; }
+.mx-cell.mx-dim:hover,
+.mx-cell.mx-dim:focus-visible { opacity: 0.85; }
+
+.mx-star { flex: none; font-size: 0.75rem; line-height: 1; color: var(--accent-strong); }
+.mx-cell .mx-star { margin-right: -0.05rem; }
+.mx-legend .mx-star { width: 0.95rem; text-align: center; }
+
+.mx-ticker { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; margin-right: auto; }
 .mx-more { flex: none; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mx-cell .mx-more { color: var(--text); opacity: 0.8; }
 

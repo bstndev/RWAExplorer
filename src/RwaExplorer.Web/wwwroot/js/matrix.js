@@ -1,8 +1,9 @@
-// RWAExplorer: matrix page enhancements, vanilla JS. The page works without it.
+// RWAExplorer: matrix page script, vanilla JS. The matrix reads without it; the filters need it (no Apply button).
 //
 //   - Cell tooltips that also work with the keyboard (focus) and on touch screens: the first tap on a cell
 //     shows its details, a second tap opens the token. Without script, the native title is used.
-//   - Filters apply as soon as they change, and blank filters are left out of the shareable URL.
+//   - Filters apply as soon as they change, and blank filters are left out of the shareable URL. The issuer
+//     picker applies when it closes, so several issuers can be ticked with a single reload.
 //   - A link to a row that the default view does not show ("/matrix#rwa-{id}") opens the full view at that row.
 (function () {
   'use strict';
@@ -110,9 +111,52 @@
       for (var i = 0; i < selects.length; i++) { selects[i].disabled = false; }
     });
 
-    form.addEventListener('change', function () {
+    function apply() {
       if (typeof form.requestSubmit === 'function') { form.requestSubmit(); } else { form.submit(); }
+    }
+
+    // Changes inside a deferred picker wait until it closes.
+    var dirty = false;
+    var touched = false;
+    form.addEventListener('change', function (e) {
+      if (e.target.closest('[data-matrix-deferred]')) {
+        dirty = true;
+        touched = true;
+        return;
+      }
+      apply();
     });
+
+    // The default issuers are ticked but not in the URL: keep them out of it while the picker is untouched,
+    // so "/matrix?type=stock" still means "default issuers" and follows the market.
+    form.addEventListener('submit', function () {
+      if (touched) { return; }
+      var defaults = form.querySelector('[data-default-issuers] fieldset');
+      if (defaults) { defaults.disabled = true; }
+    });
+    window.addEventListener('pageshow', function () {
+      var fieldsets = form.querySelectorAll('[data-matrix-deferred] fieldset');
+      for (var i = 0; i < fieldsets.length; i++) { fieldsets[i].disabled = false; }
+    });
+
+    var pickers = form.querySelectorAll('details[data-matrix-deferred]');
+    for (var i = 0; i < pickers.length; i++) {
+      (function (picker) {
+        picker.addEventListener('toggle', function () {
+          if (!picker.open && dirty) { dirty = false; apply(); }
+        });
+        // Close on a click outside or on Escape, like a native drop-down.
+        document.addEventListener('pointerdown', function (e) {
+          if (picker.open && !picker.contains(e.target)) { picker.open = false; }
+        });
+        picker.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && picker.open) {
+            picker.open = false;
+            picker.querySelector('summary').focus();
+          }
+        });
+      })(pickers[i]);
+    }
   }
 
   // The browser scrolls a targeted row to the top of the matrix, under its sticky header row:

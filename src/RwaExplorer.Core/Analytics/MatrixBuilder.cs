@@ -12,13 +12,51 @@ public sealed record MatrixFilter
     public string? AssetType { get; init; }
 
     /// <summary>
-    /// Keep only the RWAs that this issuer tokenizes on Solana. The other issuers of those RWAs stay visible,
-    /// so the matrix shows who this issuer competes with.
+    /// Compare these issuers: only their columns are shown, and only the RWAs that at least one of them tokenizes
+    /// on Solana. Empty: every issuer. Blank ids are ignored.
     /// </summary>
-    public string? IssuerId { get; init; }
+    public IReadOnlyList<string> IssuerIds { get; init; } = Array.Empty<string>();
 
     /// <summary>Keep only the RWAs that exist in versions from 2 or more different (known) issuers.</summary>
     public bool MultiIssuerOnly { get; init; }
+
+    /// <summary>
+    /// Keep only the RWAs with at least one shown cell of these liquidity classes (the class of the cell's main
+    /// token, its colour). The other cells of those rows stay, so the alternatives remain visible. Empty: every class.
+    /// </summary>
+    public IReadOnlyList<LiquidityClass> LiquidityClasses { get; init; } = Array.Empty<LiquidityClass>();
+
+    /// <summary>The issuer ids to compare: trimmed, without blanks or duplicates, in the order given.</summary>
+    public IReadOnlyList<string> SelectedIssuers()
+    {
+        if (IssuerIds == null)
+        {
+            return Array.Empty<string>();
+        }
+
+        return IssuerIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>True when this liquidity class is selected, or when no class is (no filter).</summary>
+    public bool MatchesLiquidity(LiquidityClass liquidityClass)
+    {
+        if (!FiltersLiquidity)
+        {
+            return true;
+        }
+
+        return LiquidityClasses.Contains(liquidityClass);
+    }
+
+    /// <summary>True when the liquidity filter is on (at least one class selected).</summary>
+    public bool FiltersLiquidity
+    {
+        get { return LiquidityClasses != null && LiquidityClasses.Count > 0; }
+    }
 }
 
 /// <summary>A column of the matrix: one issuer, with its totals over the rows shown.</summary>
@@ -87,6 +125,10 @@ public sealed record MatrixCell(string IssuerId, IReadOnlyList<TokenStateRow> To
 /// <param name="ValueUsd">Sum of the verified values of the RWA's tokens; null when none is verified.</param>
 /// <param name="LiquidityUsd">Sum of the known DEX liquidity of the RWA's tokens; null when none is known.</param>
 /// <param name="Cells">One entry per column of the matrix, in the same order; null where the issuer has no token.</param>
+/// <param name="MostLiquidIssuerId">
+/// Issuer (column key) whose version(s) hold the most DEX liquidity of the RWA, among all its issuers, shown or not.
+/// Null when the RWA has a single issuer, when no liquidity is known, or on a tie.
+/// </param>
 public sealed record MatrixRow(
     string RwaId,
     string RwaName,
@@ -96,8 +138,32 @@ public sealed record MatrixRow(
     int TokenCount,
     double? ValueUsd,
     double? LiquidityUsd,
-    IReadOnlyList<MatrixCell?> Cells)
+    IReadOnlyList<MatrixCell?> Cells,
+    string? MostLiquidIssuerId)
 {
+    /// <summary>True when the cell holds the most liquid version of the RWA.</summary>
+    public bool IsMostLiquid(MatrixCell cell)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        return MostLiquidIssuerId != null && cell.IssuerId == MostLiquidIssuerId;
+    }
+
+    /// <summary>
+    /// Share (0 to 1) of the RWA's known DEX liquidity on Solana held by the cell; null when either is unknown
+    /// or the RWA's total is 0.
+    /// </summary>
+    public double? LiquidityShare(MatrixCell cell)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        double? cellLiquidity = cell.LiquidityUsd;
+        if (cellLiquidity == null || LiquidityUsd == null || LiquidityUsd.Value <= 0)
+        {
+            return null;
+        }
+
+        return cellLiquidity.Value / LiquidityUsd.Value;
+    }
+
     /// <summary>The cell of an issuer, or null when the issuer has no token for this RWA.</summary>
     public MatrixCell? CellFor(string issuerId)
     {
@@ -132,8 +198,9 @@ public sealed record MatrixFacts(
     IReadOnlyList<MultiIssuerRwaFact> MultiIssuerRwas);
 
 /// <summary>The RWA × issuer matrix of Solana tokens.</summary>
-/// <param name="Columns">Issuers with at least one token in the rows shown: largest verified value first, then by id;
-/// the column of tokens without a known issuer, if any, comes last.</param>
+/// <param name="Columns">Issuers with at least one token in the rows shown (only the selected ones when the filter names
+/// issuers): most RWAs first, then largest verified value, then by id; the column of tokens without a known issuer,
+/// if any, comes last.</param>
 /// <param name="Rows">RWAs kept by the filter: largest verified value first, then by id.</param>
 public sealed record RwaIssuerMatrix(
     IReadOnlyList<MatrixColumn> Columns,
@@ -157,13 +224,15 @@ public static class MatrixBuilder
         ArgumentNullException.ThrowIfNull(filter);
         List<TokenStateRow> all = tokens.ToList();
 
+        var issuers = new HashSet<string>(filter.SelectedIssuers(), StringComparer.Ordinal);
+
         List<List<TokenStateRow>> rwas = all
             .GroupBy(t => t.RwaId, StringComparer.Ordinal)
             .Select(g => g.ToList())
-            .Where(g => Keep(g, filter))
+            .Where(g => Keep(g, filter, issuers))
             .ToList();
 
-        List<MatrixColumn> columns = BuildColumns(rwas.SelectMany(g => g));
+        List<MatrixColumn> columns = BuildColumns(rwas.SelectMany(g => g).Where(t => IsShown(t, issuers)));
         List<MatrixRow> rows = rwas
             .Select(g => BuildRow(g, columns))
             .OrderBy(r => r.ValueUsd == null ? 1 : 0)
@@ -200,7 +269,7 @@ public static class MatrixBuilder
         return new MatrixFacts(rwas.Count, multi.Count, multi);
     }
 
-    private static bool Keep(List<TokenStateRow> rwaTokens, MatrixFilter filter)
+    private static bool Keep(List<TokenStateRow> rwaTokens, MatrixFilter filter, HashSet<string> issuers)
     {
         if (!string.IsNullOrWhiteSpace(filter.AssetType))
         {
@@ -211,13 +280,9 @@ public static class MatrixBuilder
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(filter.IssuerId))
+        if (issuers.Count > 0 && !rwaTokens.Any(t => issuers.Contains(IssuerKey(t))))
         {
-            string issuerId = filter.IssuerId.Trim();
-            if (!rwaTokens.Any(t => IssuerKey(t) == issuerId))
-            {
-                return false;
-            }
+            return false;
         }
 
         if (filter.MultiIssuerOnly && KnownIssuerCount(rwaTokens) < 2)
@@ -225,7 +290,26 @@ public static class MatrixBuilder
             return false;
         }
 
+        if (filter.FiltersLiquidity)
+        {
+            // A cell takes the class of its main token: the same token decides here.
+            bool anyMatch = rwaTokens
+                .Where(t => IsShown(t, issuers))
+                .GroupBy(IssuerKey, StringComparer.Ordinal)
+                .Any(g => filter.MatchesLiquidity(MainFirst(g.ToList())[0].LiquidityClass));
+            if (!anyMatch)
+            {
+                return false;
+            }
+        }
+
         return true;
+    }
+
+    /// <summary>True when the token's issuer has a column: every issuer when none is selected.</summary>
+    private static bool IsShown(TokenStateRow token, HashSet<string> issuers)
+    {
+        return issuers.Count == 0 || issuers.Contains(IssuerKey(token));
     }
 
     private static List<MatrixColumn> BuildColumns(IEnumerable<TokenStateRow> tokens)
@@ -240,6 +324,7 @@ public static class MatrixBuilder
                 Numbers.SumOrNull(g.Select(t => t.TrustedValueUsd)),
                 Numbers.SumOrNull(g.Select(t => t.UsableLiquidityUsd))))
             .OrderBy(c => c.IssuerId == MarketAggregator.UnknownKey ? 1 : 0)
+            .ThenByDescending(c => c.RwaCount)
             .ThenBy(c => c.ValueUsd == null ? 1 : 0)
             .ThenByDescending(c => c.ValueUsd ?? 0)
             .ThenBy(c => c.IssuerId, StringComparer.Ordinal)
@@ -272,7 +357,40 @@ public static class MatrixBuilder
             rwaTokens.Count,
             Numbers.SumOrNull(rwaTokens.Select(t => t.TrustedValueUsd)),
             Numbers.SumOrNull(rwaTokens.Select(t => t.UsableLiquidityUsd)),
-            cells);
+            cells,
+            MostLiquidIssuer(rwaTokens));
+    }
+
+    /// <summary>
+    /// The issuer whose tokens hold the most known DEX liquidity of the RWA; null with a single issuer,
+    /// without any known liquidity above 0, or when two issuers tie.
+    /// </summary>
+    private static string? MostLiquidIssuer(List<TokenStateRow> rwaTokens)
+    {
+        var issuers = rwaTokens
+            .GroupBy(IssuerKey, StringComparer.Ordinal)
+            .Select(g => new { IssuerId = g.Key, LiquidityUsd = Numbers.SumOrNull(g.Select(t => t.UsableLiquidityUsd)) })
+            .ToList();
+        if (issuers.Count < 2)
+        {
+            return null;
+        }
+
+        var liquid = issuers
+            .Where(x => x.LiquidityUsd != null && x.LiquidityUsd.Value > 0)
+            .OrderByDescending(x => x.LiquidityUsd!.Value)
+            .ToList();
+        if (liquid.Count == 0)
+        {
+            return null;
+        }
+
+        if (liquid.Count > 1 && liquid[1].LiquidityUsd!.Value == liquid[0].LiquidityUsd!.Value)
+        {
+            return null;
+        }
+
+        return liquid[0].IssuerId;
     }
 
     private static MultiIssuerRwaFact BuildFact(List<TokenStateRow> rwaTokens)

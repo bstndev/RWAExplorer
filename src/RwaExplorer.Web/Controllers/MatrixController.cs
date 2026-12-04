@@ -17,18 +17,20 @@ public sealed class MatrixController : Controller
     }
 
     /// <summary>
-    /// The matrix, filtered by the query string: <c>?type=stock&amp;issuer=xstocks&amp;multi=true</c>;
-    /// <c>all=true</c> shows every row instead of the largest ones.
+    /// The matrix, filtered by the query string:
+    /// <c>?type=stock&amp;issuer=xstocks&amp;issuer=ondo&amp;multi=true&amp;liq=tradable&amp;liq=thin</c>
+    /// (<c>issuer</c> and <c>liq</c> can repeat); <c>all=true</c> shows every row instead of the largest ones.
     /// </summary>
     [HttpGet("")]
     public async Task<IActionResult> Index(
         [FromQuery(Name = MatrixQuery.AssetTypeKey)] string? type,
-        [FromQuery(Name = MatrixQuery.IssuerKey)] string? issuer,
+        [FromQuery(Name = MatrixQuery.IssuerKey)] string[]? issuer,
         [FromQuery(Name = MatrixQuery.MultiIssuerKey)] string? multi,
+        [FromQuery(Name = MatrixQuery.LiquidityKey)] string[]? liq,
         [FromQuery(Name = MatrixQuery.ShowAllKey)] string? all,
         CancellationToken ct)
     {
-        MatrixFilter filter = MatrixQuery.ToFilter(type, issuer, multi);
+        MatrixFilter filter = MatrixQuery.ToFilter(type, issuer, multi, liq);
         IReadOnlyList<TokenStateRow> tokens = await _reader.LatestRowsAsync(ct);
         return View(MatrixPageModel.Create(tokens, filter, MatrixQuery.IsOn(all)));
     }

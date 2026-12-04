@@ -179,6 +179,51 @@ public static class MatrixCellText
         return text;
     }
 
+    /// <summary>
+    /// Tooltip of a cell within its row: the cell's tooltip, preceded, when the RWA has other versions, by the share
+    /// of the RWA's DEX liquidity the cell holds: "Holds 62.0% of NVIDIA's DEX liquidity on Solana: the most liquid version."
+    /// </summary>
+    public static string Tooltip(MatrixRow row, MatrixCell cell, string issuerName)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(cell);
+        string text = Tooltip(cell, issuerName);
+        if (row.TokenCount <= cell.TokenCount)
+        {
+            return text;
+        }
+
+        string? line = null;
+        double? share = row.LiquidityShare(cell);
+        if (share != null)
+        {
+            line = "Holds " + DisplayFormat.Ratio(share) + " of " + row.RwaName + "'s DEX liquidity on Solana";
+        }
+
+        if (row.IsMostLiquid(cell))
+        {
+            if (line == null)
+            {
+                line = "The most liquid version of " + row.RwaName + ".";
+            }
+            else
+            {
+                line += ": the most liquid version.";
+            }
+        }
+        else if (line != null)
+        {
+            line += ".";
+        }
+
+        if (line == null)
+        {
+            return text;
+        }
+
+        return line + "\n\n" + text;
+    }
+
     private static string TokenBlock(TokenStateRow token, string issuerName)
     {
         string value = DisplayFormat.Usd(token.TrustedValueUsd);

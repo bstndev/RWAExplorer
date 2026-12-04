@@ -49,8 +49,9 @@ public class MatrixQueryTests
         MatrixFilter filter = MatrixQuery.ToFilter("  ", "", null);
 
         Assert.Null(filter.AssetType);
-        Assert.Null(filter.IssuerId);
+        Assert.Empty(filter.SelectedIssuers());
         Assert.False(filter.MultiIssuerOnly);
+        Assert.False(filter.FiltersLiquidity);
         Assert.False(MatrixQuery.IsFiltered(filter));
         Assert.Equal("/matrix", MatrixQuery.Url(filter));
     }
@@ -61,9 +62,31 @@ public class MatrixQueryTests
         MatrixFilter filter = MatrixQuery.ToFilter(" Stock ", " xstocks ", "true");
 
         Assert.Equal("stock", filter.AssetType);
-        Assert.Equal("xstocks", filter.IssuerId);
+        Assert.Equal("xstocks", Assert.Single(filter.SelectedIssuers()));
         Assert.True(filter.MultiIssuerOnly);
         Assert.True(MatrixQuery.IsFiltered(filter));
+    }
+
+    [Fact]
+    public void Issuers_and_liquidity_classes_can_repeat()
+    {
+        MatrixFilter filter = MatrixQuery.ToFilter(
+            null, new List<string?> { "ondo", " xstocks", "", "ondo", null }, null, new List<string?> { "thin", "nonsense", "TRADABLE", "thin", null });
+
+        Assert.Equal("ondo,xstocks", string.Join(",", filter.SelectedIssuers()));
+        // Liquidity classes follow the legend's order; unknown keys are dropped.
+        Assert.Equal(new[] { LiquidityClass.Tradable, LiquidityClass.Thin }, filter.LiquidityClasses);
+        Assert.True(MatrixQuery.IsFiltered(filter));
+        Assert.Equal("/matrix?issuer=ondo&issuer=xstocks&liq=tradable&liq=thin", MatrixQuery.Url(filter));
+    }
+
+    [Fact]
+    public void Only_unknown_liquidity_keys_mean_no_liquidity_filter()
+    {
+        MatrixFilter filter = MatrixQuery.ToFilter(null, null, null, new List<string?> { "nope" });
+
+        Assert.False(filter.FiltersLiquidity);
+        Assert.False(MatrixQuery.IsFiltered(filter));
     }
 
     [Theory]
@@ -83,10 +106,16 @@ public class MatrixQueryTests
     [Fact]
     public void Url_round_trips_every_filter_and_escapes_values()
     {
-        var filter = new MatrixFilter { AssetType = "stock", IssuerId = "a&b", MultiIssuerOnly = true };
+        var filter = new MatrixFilter
+        {
+            AssetType = "stock",
+            IssuerIds = new List<string> { "a&b", "c" },
+            MultiIssuerOnly = true,
+            LiquidityClasses = new[] { LiquidityClass.NoData },
+        };
 
-        Assert.Equal("/matrix?type=stock&issuer=a%26b&multi=true", MatrixQuery.Url(filter));
-        Assert.Equal("/matrix?type=stock&issuer=a%26b&multi=true&all=true", MatrixQuery.Url(filter, true));
+        Assert.Equal("/matrix?type=stock&issuer=a%26b&issuer=c&multi=true&liq=nodata", MatrixQuery.Url(filter));
+        Assert.Equal("/matrix?type=stock&issuer=a%26b&issuer=c&multi=true&liq=nodata&all=true", MatrixQuery.Url(filter, true));
         Assert.Equal("/matrix?all=true", MatrixQuery.Url(MatrixFilter.None, true));
     }
 }
@@ -128,18 +157,107 @@ public class MatrixPageModelTests
 
         tokens.Add(MatrixTestData.Token("tiny", "ondo", 1, 1));
 
-        MatrixPageModel top = MatrixPageModel.Create(tokens, MatrixFilter.None, false);
-        MatrixPageModel all = MatrixPageModel.Create(tokens, MatrixFilter.None, true);
+        // Both issuers named: "ondo", with a single RWA, is not among the default issuers.
+        var filter = new MatrixFilter { IssuerIds = new List<string> { "xstocks", "ondo" } };
+        MatrixPageModel top = MatrixPageModel.Create(tokens, filter, false);
+        MatrixPageModel all = MatrixPageModel.Create(tokens, filter, true);
 
         Assert.Equal(MatrixPageModel.RowLimit, top.Rows.Count);
         Assert.Equal(6, top.HiddenRowCount);
         Assert.Equal("rwa000", top.Rows[0].RwaId);
-        Assert.Equal("/matrix?all=true", top.ShowAllUrl);
+        Assert.Equal("/matrix?issuer=xstocks&issuer=ondo&all=true", top.ShowAllUrl);
         // "ondo" only has the smallest RWA, which is not shown: no empty column for it.
         Assert.Single(top.ColumnIndexes);
         Assert.Equal(MatrixPageModel.RowLimit + 6, all.Rows.Count);
         Assert.Equal(0, all.HiddenRowCount);
         Assert.Equal(2, all.ColumnIndexes.Count);
+    }
+
+    [Fact]
+    public void Without_issuer_in_the_url_the_issuers_with_more_than_three_rwas_are_compared()
+    {
+        var tokens = new List<TokenStateRow>();
+        foreach (string rwa in new List<string> { "a", "b", "c", "d" })
+        {
+            tokens.Add(MatrixTestData.Token(rwa, "big", 100, 10));
+            tokens.Add(MatrixTestData.Token(rwa, null, 100, 10));
+        }
+
+        foreach (string rwa in new List<string> { "a", "b", "c", "e" })
+        {
+            tokens.Add(MatrixTestData.Token(rwa, "four", 100, 10));
+        }
+
+        foreach (string rwa in new List<string> { "a", "b", "f" })
+        {
+            tokens.Add(MatrixTestData.Token(rwa, "three", 100, 10));
+        }
+
+        MatrixPageModel page = MatrixPageModel.Create(tokens, new MatrixFilter { AssetType = "stock" }, false);
+
+        // 4 RWAs or more; the column of tokens without issuer is never a default.
+        Assert.True(page.UsesDefaultIssuers);
+        Assert.Equal("big,four", string.Join(",", page.Matrix.Filter.SelectedIssuers()));
+        Assert.Equal("big,four", string.Join(",", page.ColumnIndexes.Select(i => page.Matrix.Columns[i].IssuerId)));
+        Assert.DoesNotContain(page.Rows, r => r.RwaId == "f");
+        Assert.True(page.IsIssuerSelected("four"));
+        Assert.False(page.IsIssuerSelected("three"));
+        Assert.Equal("Main issuers (2)", page.IssuerSummary);
+        // The URL is unchanged: the defaults are not written into it, and the type is the only filter set.
+        Assert.Equal("/matrix?type=stock&all=true", page.ShowAllUrl);
+        Assert.Equal("/matrix?type=stock", page.DefaultIssuersUrl);
+        Assert.Equal("/matrix?type=stock&issuer=big&issuer=four&issuer=three&issuer=" + MarketAggregator.UnknownKey, page.AllIssuersUrl);
+        Assert.False(MatrixPageModel.Create(tokens, MatrixFilter.None, false).IsFiltered);
+
+        MatrixPageModel every = MatrixPageModel.Create(tokens, new MatrixFilter { IssuerIds = new List<string> { "big", "four", "three", MarketAggregator.UnknownKey } }, false);
+        Assert.False(every.UsesDefaultIssuers);
+        Assert.Equal("All issuers", every.IssuerSummary);
+        Assert.Contains(every.Rows, r => r.RwaId == "f");
+    }
+
+    [Fact]
+    public void Issuer_picker_summary_and_selection_follow_the_filter()
+    {
+        var tokens = new List<TokenStateRow>
+        {
+            MatrixTestData.Token("nvidia", "xstocks", 1_000, 100),
+            MatrixTestData.Token("nvidia", "ondo", 500, 50),
+            MatrixTestData.Token("gold", "paxos", 800, 80),
+        };
+
+        MatrixPageModel none = MatrixPageModel.Create(tokens, MatrixFilter.None, false);
+        MatrixPageModel one = MatrixPageModel.Create(tokens, new MatrixFilter { IssuerIds = new List<string> { "ondo" } }, false);
+        MatrixPageModel two = MatrixPageModel.Create(tokens, new MatrixFilter { IssuerIds = new List<string> { "ondo", "paxos" } }, false);
+
+        Assert.Equal("All issuers", none.IssuerSummary);
+        Assert.Equal("ONDO", one.IssuerSummary);
+        Assert.Equal("2 issuers", two.IssuerSummary);
+        Assert.True(two.IsIssuerSelected("paxos"));
+        Assert.False(two.IsIssuerSelected("xstocks"));
+        // The picker always lists every issuer.
+        Assert.Equal(3, one.Issuers.Count);
+    }
+
+    [Fact]
+    public void Cells_outside_the_selected_liquidity_classes_are_dimmed()
+    {
+        var tokens = new List<TokenStateRow>
+        {
+            MatrixTestData.Token("nvidia", "xstocks", 1_000, 100, cls: LiquidityClass.Tradable),
+            MatrixTestData.Token("nvidia", "ondo", 500, 50, cls: LiquidityClass.Illiquid),
+        };
+        var filter = new MatrixFilter { LiquidityClasses = new[] { LiquidityClass.Tradable } };
+
+        MatrixPageModel page = MatrixPageModel.Create(tokens, filter, false);
+        MatrixPageModel unfiltered = MatrixPageModel.Create(tokens, MatrixFilter.None, false);
+        MatrixRow row = Assert.Single(page.Rows);
+
+        Assert.False(page.IsDimmed(row.CellFor("xstocks")!));
+        Assert.True(page.IsDimmed(row.CellFor("ondo")!));
+        Assert.True(page.IsLiquiditySelected(LiquidityClass.Tradable));
+        Assert.False(page.IsLiquiditySelected(LiquidityClass.Thin));
+        Assert.False(unfiltered.IsDimmed(unfiltered.Rows[0].CellFor("ondo")!));
+        Assert.False(unfiltered.IsLiquiditySelected(LiquidityClass.Tradable));
     }
 
     [Fact]
@@ -275,6 +393,28 @@ public class MatrixCellTextTests
             + "PAXG · Paxos\nValue: $1.5M\nLiquidity: $250.0k (Tradable)\n24h volume: $31.0k\n\n"
             + "PAXG2 · Paxos\nValue: $200\nLiquidity: $10.00 (Illiquid)\n24h volume: n/a",
             tooltip);
+    }
+
+    [Fact]
+    public void Row_tooltip_starts_with_the_liquidity_share_when_the_rwa_has_other_versions()
+    {
+        var tokens = new List<TokenStateRow>
+        {
+            MatrixTestData.Token("nvidia", "xstocks", 1_000, 750, symbol: "NVDAx", volume: 10),
+            MatrixTestData.Token("nvidia", "ondo", 500, 250, symbol: "NVDAon", volume: 10),
+            MatrixTestData.Token("tesla", "xstocks", 300, 30, symbol: "TSLAx", volume: 10),
+        };
+        RwaIssuerMatrix matrix = MatrixBuilder.Build(tokens, MatrixFilter.None);
+        MatrixRow nvidia = matrix.Rows.Single(r => r.RwaId == "nvidia");
+        MatrixRow tesla = matrix.Rows.Single(r => r.RwaId == "tesla");
+
+        Assert.StartsWith("Holds 75.0% of NVIDIA's DEX liquidity on Solana: the most liquid version.\n\nNVDAX · xStocks\n",
+            MatrixCellText.Tooltip(nvidia, nvidia.CellFor("xstocks")!, "xStocks"), StringComparison.Ordinal);
+        Assert.StartsWith("Holds 25.0% of NVIDIA's DEX liquidity on Solana.\n\n",
+            MatrixCellText.Tooltip(nvidia, nvidia.CellFor("ondo")!, "Ondo"), StringComparison.Ordinal);
+        // A single version: the share would always be 100%, so it is left out.
+        MatrixCell teslaCell = tesla.CellFor("xstocks")!;
+        Assert.Equal(MatrixCellText.Tooltip(teslaCell, "xStocks"), MatrixCellText.Tooltip(tesla, teslaCell, "xStocks"));
     }
 
     [Fact]
