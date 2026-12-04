@@ -65,6 +65,10 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
         services.AddScoped<MarketReader>();
 
+        // Read models for the matrix and the report (database only, no API call)
+        services.AddScoped<MatrixReader>();
+        services.AddScoped<MarketStateReader>();
+
         // Background sync
         services.AddOptions<SyncOptions>().Bind(configuration.GetSection(SyncOptions.SectionName));
         services.AddScoped<ISyncJob, CatalogSyncJob>();
