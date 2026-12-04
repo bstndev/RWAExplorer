@@ -61,6 +61,7 @@ public static class DependencyInjection
 
         string connectionString = configuration.GetConnectionString("Default") ?? "Data Source=data/rwaexplorer.db";
         services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
+        services.AddScoped<MarketReader>();
 
         // Background sync
         services.AddOptions<SyncOptions>().Bind(configuration.GetSection(SyncOptions.SectionName));

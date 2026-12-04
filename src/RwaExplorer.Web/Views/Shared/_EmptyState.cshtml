@@ -1,0 +1,8 @@
+@model EmptyStateModel
+<div class="empty">
+    <p>@Model.Message</p>
+    @if (Model.Href != null && Model.LinkText != null)
+    {
+        <a class="btn" href="@Model.Href">@Model.LinkText</a>
+    }
+</div>

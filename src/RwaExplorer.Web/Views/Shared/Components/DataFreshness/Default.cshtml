@@ -1,0 +1,15 @@
+@model DataFreshness
+@if (Model.AsOfUtc == null)
+{
+    <span class="freshness">@Model.Text</span>
+}
+else if (Model.IsStale)
+{
+    <time class="freshness freshness-stale" datetime="@DisplayFormat.IsoUtc(Model.AsOfUtc.Value)">@Model.Text</time>
+}
+else
+{
+    @* data-relative: site.js keeps "12 min ago" current while the page stays open. *@
+    <time class="freshness" datetime="@DisplayFormat.IsoUtc(Model.AsOfUtc.Value)" data-relative
+          title="@DisplayFormat.DateTimeUtc(Model.AsOfUtc.Value)">@Model.Text</time>
+}

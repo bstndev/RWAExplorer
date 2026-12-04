@@ -1,14 +1,25 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using RwaExplorer.Core.Analytics;
+using RwaExplorer.Infrastructure.Persistence;
 using RwaExplorer.Web.Models;
 
 namespace RwaExplorer.Web.Controllers;
 
 public class HomeController : Controller
 {
-    public IActionResult Index()
+    private readonly MarketReader _reader;
+
+    public HomeController(MarketReader reader)
     {
-        return View();
+        _reader = reader;
+    }
+
+    /// <summary>Dashboard. Reads the database only, never the API.</summary>
+    public async Task<IActionResult> Index(CancellationToken ct)
+    {
+        MarketSummary summary = await _reader.SummaryAsync(ct);
+        return View(new HomeIndexModel(summary));
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

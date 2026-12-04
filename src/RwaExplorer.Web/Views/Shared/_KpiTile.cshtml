@@ -1,0 +1,23 @@
+@model KpiTileModel
+@if (Model.Href == null)
+{
+    <div class="kpi">
+        <span class="kpi-label">@Model.Label</span>
+        <span class="kpi-value">@Model.Value</span>
+        @if (Model.Hint != null)
+        {
+            <span class="kpi-hint">@Model.Hint</span>
+        }
+    </div>
+}
+else
+{
+    <a class="kpi kpi-link" href="@Model.Href">
+        <span class="kpi-label">@Model.Label</span>
+        <span class="kpi-value">@Model.Value</span>
+        @if (Model.Hint != null)
+        {
+            <span class="kpi-hint">@Model.Hint</span>
+        }
+    </a>
+}

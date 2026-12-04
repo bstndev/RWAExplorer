@@ -1,7 +1,125 @@
-﻿@{
+﻿@model HomeIndexModel
+@{
     ViewData["Title"] = "Solana RWA market";
+    MarketAggregate totals = Model.Summary.Totals;
 }
 
-<h1>RWAExplorer</h1>
-<p>See what tokenized real-world assets on Solana are really worth — and how much of it you can actually trade.</p>
-<p><em>Work in progress.</em></p>
+<section class="page-head">
+    <h1>Solana RWA market</h1>
+    <p class="lead">What tokenized real-world assets on Solana are worth, and how much of it you can actually trade.</p>
+</section>
+
+@if (!Model.HasData)
+{
+    <partial name="_EmptyState" model="@(new EmptyStateModel("No market data yet. Run the market sync (see README) to fill the database."))" />
+}
+else
+{
+    <section class="kpis" aria-label="Key figures">
+        @foreach (KpiTileModel tile in Model.Tiles)
+        {
+            <partial name="_KpiTile" model="tile" />
+        }
+    </section>
+
+    <section class="card">
+        <h2>Liquidity reality check</h2>
+        <p class="muted">How many Solana RWA tokens could absorb a trade, by liquidity class.</p>
+        @{
+            var classes = new[]
+            {
+                (Class: LiquidityClass.Tradable, Count: totals.TradableCount),
+                (Class: LiquidityClass.Thin, Count: totals.ThinCount),
+                (Class: LiquidityClass.Illiquid, Count: totals.IlliquidCount),
+                (Class: LiquidityClass.NoData, Count: totals.NoLiquidityDataCount),
+            };
+        }
+        <div class="stackbar" role="img" aria-label="Tokens by liquidity class">
+            @foreach (var c in classes)
+            {
+                if (c.Count > 0)
+                {
+                    double share = 100.0 * c.Count / totals.TokenCount;
+                    <span class="stackbar-seg seg-@LiquidityText.CssClass(c.Class)"
+                          style="width: @share.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)%"
+                          title="@LiquidityText.Label(c.Class): @DisplayFormat.Count(c.Count)"></span>
+                }
+            }
+        </div>
+        <ul class="legend">
+            @foreach (var c in classes)
+            {
+                <li>
+                    <partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(c.Class))" />
+                    <span class="num">@DisplayFormat.Count(c.Count)</span>
+                    <span class="muted">@LiquidityText.Definition(c.Class)</span>
+                </li>
+            }
+        </ul>
+    </section>
+
+    <div class="grid-2">
+        <section class="card">
+            <div class="card-head">
+                <h2>By asset type</h2>
+                <input class="input" type="search" placeholder="Filter…" data-filter-for="by-asset-type" aria-label="Filter asset types" />
+            </div>
+            <div class="table-wrap">
+                <table class="table" id="by-asset-type" data-sortable>
+                    <thead>
+                        <tr>
+                            <th data-sort="text">Type</th>
+                            <th data-sort="num" class="num">Tokens</th>
+                            <th data-sort="num" class="num">RWAs</th>
+                            <th data-sort="num" class="num">Value</th>
+                            <th data-sort="num" class="num">Liquidity</th>
+                            <th data-sort="num" class="num">Liq. / value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (MarketAggregate a in Model.Summary.ByAssetType)
+                        {
+                            <tr>
+                                <td>@DisplayFormat.AssetType(a.Key)</td>
+                                <td class="num" data-value="@a.TokenCount">@DisplayFormat.Count(a.TokenCount)</td>
+                                <td class="num" data-value="@a.RwaCount">@DisplayFormat.Count(a.RwaCount)</td>
+                                <td class="num" data-value="@DisplayFormat.Raw(a.ValueUsd)">@DisplayFormat.Usd(a.ValueUsd)</td>
+                                <td class="num" data-value="@DisplayFormat.Raw(a.LiquidityUsd)">@DisplayFormat.Usd(a.LiquidityUsd)</td>
+                                <td class="num" data-value="@DisplayFormat.Raw(a.LiquidityRatio)">@DisplayFormat.Ratio(a.LiquidityRatio)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Value by asset type</h2>
+            <div class="chart chart-donut">
+                <canvas id="value-by-type" aria-label="Verified value by asset type"></canvas>
+            </div>
+            <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+        </section>
+    </div>
+
+    <script type="application/json" id="value-by-type-data">@Json.Serialize(new
+    {
+        labels = Model.Summary.ByAssetType.Select(a => DisplayFormat.AssetType(a.Key)),
+        values = Model.Summary.ByAssetType.Select(a => a.ValueUsd),
+    })</script>
+}
+
+@section Scripts {
+    <script src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/charts.js" asp-append-version="true"></script>
+    <script src="~/js/table.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            var data = document.getElementById('value-by-type-data');
+            if (data) {
+                var d = JSON.parse(data.textContent);
+                RwaCharts.donut(document.getElementById('value-by-type'), d.labels, d.values);
+            }
+        })();
+    </script>
+}

@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\RwaExplorer.Core\RwaExplorer.Core.csproj" />
     <ProjectReference Include="..\..\src\RwaExplorer.Infrastructure\RwaExplorer.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\RwaExplorer.Web\RwaExplorer.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

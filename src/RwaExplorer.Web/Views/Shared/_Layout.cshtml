@@ -3,24 +3,49 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
     <title>@ViewData["Title"] — RWAExplorer</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/RwaExplorer.Web.styles.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
 </head>
 <body>
-    @* Placeholder layout without any CSS framework: the real design is done in T6. *@
-    <header>
-        <nav>
-            <a asp-controller="Home" asp-action="Index">RWAExplorer</a>
-        </nav>
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <a class="brand" href="/">RWA<span>Explorer</span></a>
+            <nav class="nav" aria-label="Main">
+                @foreach (NavItem item in SiteNav.Items)
+                {
+                    if (SiteNav.IsActive(item, Context.Request.Path))
+                    {
+                        <a href="@item.Href" class="active" aria-current="page">@item.Label</a>
+                    }
+                    else
+                    {
+                        <a href="@item.Href">@item.Label</a>
+                    }
+                }
+            </nav>
+        </div>
     </header>
-    <main role="main">
+
+    <main role="main" class="container">
         @RenderBody()
     </main>
-    <footer>
-        Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>.
-        Informational only. Not financial advice.
+
+    <footer class="footer">
+        <div class="container footer-inner">
+            <p>
+                Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>.
+                Informational only. Not financial advice.
+            </p>
+            <p class="footer-meta">
+                @await Component.InvokeAsync("DataFreshness")
+                <span aria-hidden="true">·</span>
+                <a href="/about">Methodology</a>
+            </p>
+        </div>
     </footer>
+
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
