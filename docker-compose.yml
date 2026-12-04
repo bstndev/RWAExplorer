@@ -1,0 +1,23 @@
+# One command: docker compose up --build   →   http://localhost:8080
+#
+# Without a key the app serves the shipped database (Sync__Enabled=false).
+# For a live instance, put these in a .env file next to this one (see .env.example):
+#   COINGECKO_HACKATHON_API_KEY=...   COINGECKO_HACKATHON_PLAN=Pro   Sync__Enabled=true   Admin__Token=...
+services:
+  web:
+    build: .
+    image: rwaexplorer:latest
+    restart: unless-stopped
+    # Loopback only: a reverse proxy (Nginx + TLS) is the public entry point. Use "8080:8080" to test from another machine.
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      COINGECKO_HACKATHON_API_KEY: ${COINGECKO_HACKATHON_API_KEY:-}
+      COINGECKO_HACKATHON_PLAN: ${COINGECKO_HACKATHON_PLAN:-Demo}
+      Sync__Enabled: ${Sync__Enabled:-false}
+      Admin__Token: ${Admin__Token:-}
+    volumes:
+      - rwaexplorer-data:/data
+
+volumes:
+  rwaexplorer-data:

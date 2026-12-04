@@ -1,0 +1,17 @@
+# Keep the build context small and never send secrets or local databases to the daemon.
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/data/
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+tests/
+*.md
+!README.md
+Dockerfile
+.dockerignore
+docker-compose.yml
