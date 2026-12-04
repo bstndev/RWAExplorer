@@ -176,9 +176,14 @@ internal sealed class FakeCoinGeckoClient : ICoinGeckoClient
         return Task.FromResult(Details.GetValueOrDefault(rwaId));
     }
 
-    public Task<RwaTickersDto?> GetRwaTickersAsync(string rwaId, bool depth = true, CancellationToken ct = default)
+    /// <summary>Tickers served per (RWA id, page); null → unknown RWA.</summary>
+    public Func<string, int, CancellationToken, Task<RwaTickersDto?>> Tickers { get; set; } =
+        (rwaId, page, ct) => Task.FromResult<RwaTickersDto?>(null);
+
+    public Task<RwaTickersDto?> GetRwaTickersAsync(string rwaId, bool depth = true, int page = 1, CancellationToken ct = default)
     {
-        return Task.FromResult<RwaTickersDto?>(null);
+        Count("tickers", 0);
+        return Tickers(rwaId, page, ct);
     }
 
     public Task<IReadOnlyList<CoinMarketDto>> GetCoinMarketsAsync(IReadOnlyCollection<string> coinIds, CancellationToken ct = default)
