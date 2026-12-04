@@ -1,0 +1,364 @@
+using RwaExplorer.Core.Domain;
+
+namespace RwaExplorer.Core.Analytics;
+
+/// <summary>Filters of the RWA × issuer matrix. A null or blank value, or false, means "no filter".</summary>
+public sealed record MatrixFilter
+{
+    /// <summary>No filter: every RWA and every issuer.</summary>
+    public static MatrixFilter None { get; } = new MatrixFilter();
+
+    /// <summary>Keep only the RWAs of this asset type (case-insensitive).</summary>
+    public string? AssetType { get; init; }
+
+    /// <summary>
+    /// Keep only the RWAs that this issuer tokenizes on Solana. The other issuers of those RWAs stay visible,
+    /// so the matrix shows who this issuer competes with.
+    /// </summary>
+    public string? IssuerId { get; init; }
+
+    /// <summary>Keep only the RWAs that exist in versions from 2 or more different (known) issuers.</summary>
+    public bool MultiIssuerOnly { get; init; }
+}
+
+/// <summary>A column of the matrix: one issuer, with its totals over the rows shown.</summary>
+/// <param name="IssuerId">Issuer id, or <see cref="MarketAggregator.UnknownKey"/> for tokens without a known issuer.</param>
+/// <param name="ValueUsd">Sum of the verified values of the issuer's tokens; null when none is verified.</param>
+/// <param name="LiquidityUsd">Sum of the known DEX liquidity of the issuer's tokens; null when none is known.</param>
+public sealed record MatrixColumn(
+    string IssuerId,
+    string IssuerName,
+    int RwaCount,
+    int TokenCount,
+    double? ValueUsd,
+    double? LiquidityUsd);
+
+/// <summary>
+/// The token(s) of one issuer for one RWA. An issuer can have several tokens for the same RWA:
+/// <see cref="Tokens"/> holds all of them, main token first (largest verified value, then largest liquidity,
+/// then smallest token id). Never empty when built by <see cref="MatrixBuilder"/>.
+/// </summary>
+public sealed record MatrixCell(string IssuerId, IReadOnlyList<TokenStateRow> Tokens)
+{
+    /// <summary>The token that represents the cell (first of <see cref="Tokens"/>).</summary>
+    public TokenStateRow Main
+    {
+        get { return Tokens[0]; }
+    }
+
+    public int TokenCount
+    {
+        get { return Tokens.Count; }
+    }
+
+    /// <summary>Sum of the verified values; null when no token of the cell has a verified value.</summary>
+    public double? ValueUsd
+    {
+        get { return Numbers.SumOrNull(Tokens.Select(t => t.TrustedValueUsd)); }
+    }
+
+    /// <summary>Sum of the known DEX liquidity; null when no token of the cell has a known liquidity.</summary>
+    public double? LiquidityUsd
+    {
+        get { return Numbers.SumOrNull(Tokens.Select(t => t.UsableLiquidityUsd)); }
+    }
+
+    /// <summary>Liquidity class of the main token (the colour of the cell).</summary>
+    public LiquidityClass LiquidityClass
+    {
+        get { return Main.LiquidityClass; }
+    }
+
+    /// <summary>True when a token of the cell has an onchain price far from its reference price.</summary>
+    public bool HasPriceAnomaly
+    {
+        get { return Tokens.Any(t => t.PriceAnomaly); }
+    }
+
+    /// <summary>True when a token of the cell has no verified value (left out of <see cref="ValueUsd"/>).</summary>
+    public bool HasUnverifiedValue
+    {
+        get { return Tokens.Any(t => t.TrustedValueUsd == null); }
+    }
+}
+
+/// <summary>A row of the matrix: one RWA.</summary>
+/// <param name="IssuerCount">Number of different known issuers of the RWA on Solana.</param>
+/// <param name="ValueUsd">Sum of the verified values of the RWA's tokens; null when none is verified.</param>
+/// <param name="LiquidityUsd">Sum of the known DEX liquidity of the RWA's tokens; null when none is known.</param>
+/// <param name="Cells">One entry per column of the matrix, in the same order; null where the issuer has no token.</param>
+public sealed record MatrixRow(
+    string RwaId,
+    string RwaName,
+    string RwaSymbol,
+    string? AssetType,
+    int IssuerCount,
+    int TokenCount,
+    double? ValueUsd,
+    double? LiquidityUsd,
+    IReadOnlyList<MatrixCell?> Cells)
+{
+    /// <summary>The cell of an issuer, or null when the issuer has no token for this RWA.</summary>
+    public MatrixCell? CellFor(string issuerId)
+    {
+        return Cells.FirstOrDefault(c => c != null && c.IssuerId == issuerId);
+    }
+}
+
+/// <summary>An RWA available from 2 or more issuers, and how its DEX liquidity is split between its versions.</summary>
+/// <param name="VersionCount">Number of Solana tokens of the RWA.</param>
+/// <param name="VersionsWithLiquidityData">Tokens whose DEX liquidity is known.</param>
+/// <param name="MostLiquid">The token with the most DEX liquidity; null when no liquidity is known.</param>
+/// <param name="TotalLiquidityUsd">Sum of the known DEX liquidity of the versions; null when none is known.</param>
+/// <param name="MostLiquidShare">
+/// Share (0 to 1) of the known DEX liquidity held by <paramref name="MostLiquid"/>; null when the total is unknown or 0.
+/// </param>
+public sealed record MultiIssuerRwaFact(
+    string RwaId,
+    string RwaName,
+    int IssuerCount,
+    int VersionCount,
+    int VersionsWithLiquidityData,
+    TokenStateRow? MostLiquid,
+    double? MostLiquidUsd,
+    double? TotalLiquidityUsd,
+    double? MostLiquidShare);
+
+/// <summary>Numbers behind the headline sentences of the matrix, over the whole market (filters do not apply).</summary>
+/// <param name="MultiIssuerRwas">One entry per multi-issuer RWA, largest verified value first, then by RWA id.</param>
+public sealed record MatrixFacts(
+    int RwaCount,
+    int MultiIssuerRwaCount,
+    IReadOnlyList<MultiIssuerRwaFact> MultiIssuerRwas);
+
+/// <summary>The RWA × issuer matrix of Solana tokens.</summary>
+/// <param name="Columns">Issuers with at least one token in the rows shown: largest verified value first, then by id;
+/// the column of tokens without a known issuer, if any, comes last.</param>
+/// <param name="Rows">RWAs kept by the filter: largest verified value first, then by id.</param>
+public sealed record RwaIssuerMatrix(
+    IReadOnlyList<MatrixColumn> Columns,
+    IReadOnlyList<MatrixRow> Rows,
+    MatrixFacts Facts,
+    MatrixFilter Filter);
+
+/// <summary>
+/// Builds the RWA × issuer matrix from the latest state of each Solana token. Pure and deterministic.
+/// Rules: only verified values (Ok or Capped) enter value totals; unknown values give null, never 0;
+/// every list is sorted by value (largest first, unknown last) then by id, so equal inputs give the same order.
+/// </summary>
+public static class MatrixBuilder
+{
+    /// <summary>Column name of the tokens whose issuer is not known.</summary>
+    public const string UnknownIssuerName = "Unknown issuer";
+
+    public static RwaIssuerMatrix Build(IEnumerable<TokenStateRow> tokens, MatrixFilter filter)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        ArgumentNullException.ThrowIfNull(filter);
+        List<TokenStateRow> all = tokens.ToList();
+
+        List<List<TokenStateRow>> rwas = all
+            .GroupBy(t => t.RwaId, StringComparer.Ordinal)
+            .Select(g => g.ToList())
+            .Where(g => Keep(g, filter))
+            .ToList();
+
+        List<MatrixColumn> columns = BuildColumns(rwas.SelectMany(g => g));
+        List<MatrixRow> rows = rwas
+            .Select(g => BuildRow(g, columns))
+            .OrderBy(r => r.ValueUsd == null ? 1 : 0)
+            .ThenByDescending(r => r.ValueUsd ?? 0)
+            .ThenBy(r => r.RwaId, StringComparer.Ordinal)
+            .ToList();
+
+        return new RwaIssuerMatrix(columns, rows, Facts(all), filter);
+    }
+
+    /// <summary>Headline numbers over every token given (no filter).</summary>
+    public static MatrixFacts Facts(IEnumerable<TokenStateRow> tokens)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+
+        List<List<TokenStateRow>> rwas = tokens
+            .GroupBy(t => t.RwaId, StringComparer.Ordinal)
+            .Select(g => g.ToList())
+            .ToList();
+
+        List<MultiIssuerRwaFact> multi = rwas
+            .Where(g => KnownIssuerCount(g) >= 2)
+            .Select(g => new
+            {
+                Fact = BuildFact(g),
+                ValueUsd = Numbers.SumOrNull(g.Select(t => t.TrustedValueUsd)),
+            })
+            .OrderBy(x => x.ValueUsd == null ? 1 : 0)
+            .ThenByDescending(x => x.ValueUsd ?? 0)
+            .ThenBy(x => x.Fact.RwaId, StringComparer.Ordinal)
+            .Select(x => x.Fact)
+            .ToList();
+
+        return new MatrixFacts(rwas.Count, multi.Count, multi);
+    }
+
+    private static bool Keep(List<TokenStateRow> rwaTokens, MatrixFilter filter)
+    {
+        if (!string.IsNullOrWhiteSpace(filter.AssetType))
+        {
+            string? assetType = rwaTokens[0].AssetType;
+            if (!string.Equals(assetType, filter.AssetType.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.IssuerId))
+        {
+            string issuerId = filter.IssuerId.Trim();
+            if (!rwaTokens.Any(t => IssuerKey(t) == issuerId))
+            {
+                return false;
+            }
+        }
+
+        if (filter.MultiIssuerOnly && KnownIssuerCount(rwaTokens) < 2)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static List<MatrixColumn> BuildColumns(IEnumerable<TokenStateRow> tokens)
+    {
+        return tokens
+            .GroupBy(IssuerKey, StringComparer.Ordinal)
+            .Select(g => new MatrixColumn(
+                g.Key,
+                IssuerName(g),
+                g.Select(t => t.RwaId).Distinct(StringComparer.Ordinal).Count(),
+                g.Count(),
+                Numbers.SumOrNull(g.Select(t => t.TrustedValueUsd)),
+                Numbers.SumOrNull(g.Select(t => t.UsableLiquidityUsd))))
+            .OrderBy(c => c.IssuerId == MarketAggregator.UnknownKey ? 1 : 0)
+            .ThenBy(c => c.ValueUsd == null ? 1 : 0)
+            .ThenByDescending(c => c.ValueUsd ?? 0)
+            .ThenBy(c => c.IssuerId, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static MatrixRow BuildRow(List<TokenStateRow> rwaTokens, List<MatrixColumn> columns)
+    {
+        var cells = new List<MatrixCell?>();
+        foreach (MatrixColumn column in columns)
+        {
+            List<TokenStateRow> tokens = rwaTokens.Where(t => IssuerKey(t) == column.IssuerId).ToList();
+            if (tokens.Count == 0)
+            {
+                cells.Add(null);
+            }
+            else
+            {
+                cells.Add(new MatrixCell(column.IssuerId, MainFirst(tokens)));
+            }
+        }
+
+        TokenStateRow first = rwaTokens[0];
+        return new MatrixRow(
+            first.RwaId,
+            first.RwaName,
+            first.RwaSymbol,
+            first.AssetType,
+            KnownIssuerCount(rwaTokens),
+            rwaTokens.Count,
+            Numbers.SumOrNull(rwaTokens.Select(t => t.TrustedValueUsd)),
+            Numbers.SumOrNull(rwaTokens.Select(t => t.UsableLiquidityUsd)),
+            cells);
+    }
+
+    private static MultiIssuerRwaFact BuildFact(List<TokenStateRow> rwaTokens)
+    {
+        List<TokenStateRow> withLiquidity = rwaTokens
+            .Where(t => t.UsableLiquidityUsd != null)
+            .OrderByDescending(t => t.UsableLiquidityUsd!.Value)
+            .ThenBy(t => t.TokenId)
+            .ToList();
+
+        TokenStateRow? mostLiquid = withLiquidity.FirstOrDefault();
+        double? mostLiquidUsd = null;
+        if (mostLiquid != null)
+        {
+            mostLiquidUsd = mostLiquid.UsableLiquidityUsd;
+        }
+
+        double? total = Numbers.SumOrNull(withLiquidity.Select(t => t.UsableLiquidityUsd));
+        double? share = null;
+        if (total != null && total.Value > 0 && mostLiquidUsd != null)
+        {
+            share = mostLiquidUsd.Value / total.Value;
+        }
+
+        TokenStateRow first = rwaTokens[0];
+        return new MultiIssuerRwaFact(
+            first.RwaId,
+            first.RwaName,
+            KnownIssuerCount(rwaTokens),
+            rwaTokens.Count,
+            withLiquidity.Count,
+            mostLiquid,
+            mostLiquidUsd,
+            total,
+            share);
+    }
+
+    /// <summary>Main token first: largest verified value, then largest liquidity (unknown last), then smallest id.</summary>
+    private static List<TokenStateRow> MainFirst(List<TokenStateRow> tokens)
+    {
+        return tokens
+            .OrderBy(t => t.TrustedValueUsd == null ? 1 : 0)
+            .ThenByDescending(t => t.TrustedValueUsd ?? 0)
+            .ThenBy(t => t.UsableLiquidityUsd == null ? 1 : 0)
+            .ThenByDescending(t => t.UsableLiquidityUsd ?? 0)
+            .ThenBy(t => t.TokenId)
+            .ToList();
+    }
+
+    private static int KnownIssuerCount(List<TokenStateRow> rwaTokens)
+    {
+        return rwaTokens
+            .Where(t => !string.IsNullOrWhiteSpace(t.IssuerId))
+            .Select(t => t.IssuerId)
+            .Distinct(StringComparer.Ordinal)
+            .Count();
+    }
+
+    private static string IssuerKey(TokenStateRow token)
+    {
+        if (string.IsNullOrWhiteSpace(token.IssuerId))
+        {
+            return MarketAggregator.UnknownKey;
+        }
+
+        return token.IssuerId;
+    }
+
+    private static string IssuerName(IEnumerable<TokenStateRow> issuerTokens)
+    {
+        string? name = issuerTokens
+            .Select(t => t.IssuerName)
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .FirstOrDefault();
+        if (name != null)
+        {
+            return name;
+        }
+
+        string key = IssuerKey(issuerTokens.First());
+        if (key == MarketAggregator.UnknownKey)
+        {
+            return UnknownIssuerName;
+        }
+
+        return key;
+    }
+}
