@@ -62,6 +62,9 @@ public static class DependencyInjection
         string connectionString = configuration.GetConnectionString("Default") ?? "Data Source=data/rwaexplorer.db";
         services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
 
+        // Read models for the matrix and the report (database only, no API call)
+        services.AddScoped<MatrixReader>();
+
         // Background sync
         services.AddOptions<SyncOptions>().Bind(configuration.GetSection(SyncOptions.SectionName));
         services.AddScoped<ISyncJob, CatalogSyncJob>();
