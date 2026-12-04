@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using RwaExplorer.Infrastructure.CoinGecko;
+using RwaExplorer.Infrastructure.Depth;
 using RwaExplorer.Infrastructure.Persistence;
 using RwaExplorer.Infrastructure.Sync;
 
@@ -69,6 +70,10 @@ public static class DependencyInjection
         services.AddScoped<ISyncJob, MarketSyncJob>();
         services.AddSingleton<SyncRunner>();
         services.AddHostedService<SyncHostedService>();
+
+        // Market depth, refreshed on demand by the RWA and token pages (no background job)
+        services.AddOptions<DepthOptions>().Bind(configuration.GetSection(DepthOptions.SectionName));
+        services.AddSingleton<DepthService>();
 
         return services;
     }
