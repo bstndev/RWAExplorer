@@ -6,6 +6,7 @@ using RwaExplorer.Infrastructure.CoinGecko;
 using RwaExplorer.Infrastructure.Depth;
 using RwaExplorer.Infrastructure.Persistence;
 using RwaExplorer.Infrastructure.Sync;
+using RwaExplorer.Infrastructure.Wallet;
 
 namespace RwaExplorer.Infrastructure;
 
@@ -74,6 +75,10 @@ public static class DependencyInjection
         // Market depth, refreshed on demand by the RWA and token pages (no background job)
         services.AddOptions<DepthOptions>().Bind(configuration.GetSection(DepthOptions.SectionName));
         services.AddSingleton<DepthService>();
+
+        // Wallet exposure: computed on request, cached in memory only (never in the database).
+        services.AddMemoryCache();
+        services.AddScoped<IWalletReader, WalletReader>();
 
         return services;
     }
