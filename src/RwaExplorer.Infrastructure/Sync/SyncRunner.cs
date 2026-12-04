@@ -39,8 +39,8 @@ public sealed class SyncRunner : IDisposable
         _logger = logger;
     }
 
-    /// <summary>Scheduler order: the catalog feeds the market job, whose snapshots feed the history job.</summary>
-    public static IReadOnlyList<string> JobOrder { get; } = new[] { CatalogSyncJob.JobName, MarketSyncJob.JobName, HistorySyncJob.JobName };
+    /// <summary>Scheduler order: the catalog feeds the market job.</summary>
+    public static IReadOnlyList<string> JobOrder { get; } = new[] { CatalogSyncJob.JobName, MarketSyncJob.JobName };
 
     public Task<SyncRunOutcome> RunIfDueAsync(string jobName, CancellationToken ct)
     {

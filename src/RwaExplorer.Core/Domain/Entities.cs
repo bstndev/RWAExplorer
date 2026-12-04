@@ -86,14 +86,6 @@ public sealed class TokenDepth
     public Token? Token { get; set; }
 }
 
-/// <summary>Daily aggregated metric used for dashboard sparklines (e.g. "solana.value", "solana.tokens").</summary>
-public sealed class DailyMetric
-{
-    public DateOnly Date { get; set; }
-    public required string Key { get; set; }
-    public double Value { get; set; }
-}
-
 /// <summary>Persisted state of a background sync job: lets the scheduler know whether a job is due,
 /// so restarting the app never triggers extra API calls.</summary>
 public sealed class SyncState

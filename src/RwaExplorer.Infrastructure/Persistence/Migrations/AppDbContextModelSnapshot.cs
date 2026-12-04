@@ -17,23 +17,6 @@ namespace RwaExplorer.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
-            modelBuilder.Entity("RwaExplorer.Core.Domain.DailyMetric", b =>
-                {
-                    b.Property<DateOnly>("Date")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Key")
-                        .HasMaxLength(64)
-                        .HasColumnType("TEXT");
-
-                    b.Property<double>("Value")
-                        .HasColumnType("REAL");
-
-                    b.HasKey("Date", "Key");
-
-                    b.ToTable("DailyMetrics");
-                });
-
             modelBuilder.Entity("RwaExplorer.Core.Domain.Issuer", b =>
                 {
                     b.Property<string>("Id")

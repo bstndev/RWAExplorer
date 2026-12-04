@@ -38,14 +38,13 @@ export COINGECKO_HACKATHON_API_KEY=your_key      # PowerShell: $env:COINGECKO_HA
 export COINGECKO_HACKATHON_PLAN=Demo             # or Pro for any paid plan
 
 # one-off refresh from the command line (the web server is not started)
-dotnet run --project src/RwaExplorer.Web -- sync all          # or: sync catalog | market | history
+dotnet run --project src/RwaExplorer.Web -- sync all          # or: sync catalog | market
 ```
 
 | Job | Fetches | Interval when scheduled | Cost |
 |---|---|---|---|
 | `catalog` | Issuers, tokenized RWAs and their Solana tokens | 24 h | ~40 calls (1 per issuer + RWA pages), plus 1–5 per new Solana mint; the first run details every RWA once (~1,100) |
-| `market` | Onchain supply, price, liquidity, volume + CoinGecko reference prices → valuation & liquidity class | 15 min | 1 per 50 mints + 1 per 250 coins (~36 for the ~1,400 Solana tokens) |
-| `history` | 90 days of daily value and counts (coin price history), daily liquidity from our snapshots | 24 h | 1 call per coin per run (90 days the first time, then only the missing days) |
+| `market` | Onchain supply, price, liquidity, volume + CoinGecko reference prices → valuation & liquidity class | 1 h | 1 per 50 mints + 1 per 250 coins (~36 for the ~1,400 Solana tokens) |
 
 The periodic scheduler is **off by default**. Turn it on with `Sync__Enabled=true` (the live instance does).
 Each job records its last success and only runs when due, so restarts cost no API call.

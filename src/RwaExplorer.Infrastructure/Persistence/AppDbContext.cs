@@ -20,7 +20,6 @@ public sealed class AppDbContext : DbContext
     public DbSet<Token> Tokens { get { return Set<Token>(); } }
     public DbSet<TokenSnapshot> TokenSnapshots { get { return Set<TokenSnapshot>(); } }
     public DbSet<TokenDepth> TokenDepths { get { return Set<TokenDepth>(); } }
-    public DbSet<DailyMetric> DailyMetrics { get { return Set<DailyMetric>(); } }
     public DbSet<PulseReport> PulseReports { get { return Set<PulseReport>(); } }
     public DbSet<SyncState> SyncStates { get { return Set<SyncState>(); } }
 
@@ -70,12 +69,6 @@ public sealed class AppDbContext : DbContext
         {
             e.HasKey(x => new { x.TokenId, x.AtUtc });
             e.HasOne(x => x.Token).WithMany().HasForeignKey(x => x.TokenId).OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<DailyMetric>(e =>
-        {
-            e.HasKey(x => new { x.Date, x.Key });
-            e.Property(x => x.Key).HasMaxLength(64);
         });
 
         modelBuilder.Entity<PulseReport>(e => e.HasKey(x => x.Date));

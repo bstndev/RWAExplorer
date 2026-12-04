@@ -63,16 +63,4 @@ public sealed class AppDbContextTests : IAsyncLifetime
         _db.Tokens.Add(new Token { RwaId = "gold", Chain = Chains.Solana, Address = "SameMint", FirstSeenAtUtc = now, LastSeenAtUtc = now });
         await Assert.ThrowsAsync<DbUpdateException>(() => _db.SaveChangesAsync());
     }
-
-    [Fact]
-    public async Task Daily_metrics_use_date_and_key_as_key()
-    {
-        var day = new DateOnly(2026, 12, 3);
-        _db.DailyMetrics.Add(new DailyMetric { Date = day, Key = "solana.value", Value = 873_400_000 });
-        _db.DailyMetrics.Add(new DailyMetric { Date = day, Key = "solana.liquidity", Value = 38_200_000 });
-        await _db.SaveChangesAsync();
-
-        DailyMetric value = await _db.DailyMetrics.SingleAsync(m => m.Date == day && m.Key == "solana.value");
-        Assert.Equal(873_400_000, value.Value);
-    }
 }

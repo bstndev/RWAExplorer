@@ -7,7 +7,7 @@ namespace RwaExplorer.Web;
 /// <summary>
 /// Command-line mode: runs a task and exits, without starting the web server.
 /// <code>
-/// dotnet run --project src/RwaExplorer.Web -- sync catalog|market|history|all
+/// dotnet run --project src/RwaExplorer.Web -- sync catalog|market|all
 /// dotnet run --project src/RwaExplorer.Web -- seed export [--out seed/rwaexplorer.seed.db]
 /// </code>
 /// </summary>
@@ -106,7 +106,7 @@ internal static class Cli
     {
         Console.Error.WriteLine("""
             Usage:
-              sync [catalog|market|history|all]     Run sync jobs now (default: all), then exit.
+              sync [catalog|market|all]             Run sync jobs now (default: all), then exit.
               seed export [--out <path>]           Export the pre-filled database shipped with the app.
             """);
         return 2;
