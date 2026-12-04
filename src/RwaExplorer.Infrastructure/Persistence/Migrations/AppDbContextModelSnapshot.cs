@@ -179,11 +179,31 @@ namespace RwaExplorer.Infrastructure.Persistence.Migrations
                     b.Property<int>("TokenId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTime>("AtUtc")
+                    b.Property<double?>("CostToMoveDown2PctUsd")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("CostToMoveUp2PctUsd")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("CountedPoolCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("FetchedAtUtc")
                         .HasColumnType("TEXT");
 
-                    b.Property<double?>("CexVolumeShare")
-                        .HasColumnType("REAL");
+                    b.Property<int>("PoolCount")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("TokenId");
+
+                    b.ToTable("TokenDepths");
+                });
+
+            modelBuilder.Entity("RwaExplorer.Core.Domain.TokenDepthPool", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
 
                     b.Property<double?>("CostToMoveDown2PctUsd")
                         .HasColumnType("REAL");
@@ -191,9 +211,35 @@ namespace RwaExplorer.Infrastructure.Persistence.Migrations
                     b.Property<double?>("CostToMoveUp2PctUsd")
                         .HasColumnType("REAL");
 
-                    b.HasKey("TokenId", "AtUtc");
+                    b.Property<bool>("IsAnomaly")
+                        .HasColumnType("INTEGER");
 
-                    b.ToTable("TokenDepths");
+                    b.Property<bool>("IsStale")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MarketId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MarketName")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("QuoteAddress")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TokenId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("Volume24hUsd")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenId");
+
+                    b.ToTable("TokenDepthPools");
                 });
 
             modelBuilder.Entity("RwaExplorer.Core.Domain.TokenSnapshot", b =>
@@ -277,12 +323,23 @@ namespace RwaExplorer.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("RwaExplorer.Core.Domain.TokenDepth", b =>
                 {
                     b.HasOne("RwaExplorer.Core.Domain.Token", "Token")
-                        .WithMany()
-                        .HasForeignKey("TokenId")
+                        .WithOne()
+                        .HasForeignKey("RwaExplorer.Core.Domain.TokenDepth", "TokenId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Token");
+                });
+
+            modelBuilder.Entity("RwaExplorer.Core.Domain.TokenDepthPool", b =>
+                {
+                    b.HasOne("RwaExplorer.Core.Domain.TokenDepth", "Depth")
+                        .WithMany("Pools")
+                        .HasForeignKey("TokenId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Depth");
                 });
 
             modelBuilder.Entity("RwaExplorer.Core.Domain.TokenSnapshot", b =>
@@ -299,6 +356,11 @@ namespace RwaExplorer.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("RwaExplorer.Core.Domain.Rwa", b =>
                 {
                     b.Navigation("Tokens");
+                });
+
+            modelBuilder.Entity("RwaExplorer.Core.Domain.TokenDepth", b =>
+                {
+                    b.Navigation("Pools");
                 });
 #pragma warning restore 612, 618
         }

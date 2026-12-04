@@ -24,8 +24,11 @@ public interface ICoinGeckoClient
     Task<IReadOnlyList<RwaMarketDto>> GetRwaMarketsByIdsAsync(IReadOnlyCollection<string> rwaIds, CancellationToken ct = default);
     Task<RwaDetailDto?> GetRwaAsync(string rwaId, CancellationToken ct = default);
 
-    /// <summary>Analyst+ only.</summary>
-    Task<RwaTickersDto?> GetRwaTickersAsync(string rwaId, bool depth = true, CancellationToken ct = default);
+    /// <summary>
+    /// Analyst+ only. One page of 100 tickers (CEX and DEX, all chains); DEX tickers carry contract addresses
+    /// (upper-cased) as base and target. See <see cref="CoinGeckoClientExtensions.GetAllRwaTickersAsync"/> for all pages.
+    /// </summary>
+    Task<RwaTickersDto?> GetRwaTickersAsync(string rwaId, bool depth = true, int page = 1, CancellationToken ct = default);
 
     Task<IReadOnlyList<CoinMarketDto>> GetCoinMarketsAsync(IReadOnlyCollection<string> coinIds, CancellationToken ct = default);
     Task<MarketChartDto?> GetCoinMarketChartAsync(string coinId, int days, CancellationToken ct = default);
@@ -123,12 +126,13 @@ public sealed class CoinGeckoClient : ICoinGeckoClient
         return GetAsync<RwaDetailDto>($"rwas/{Escape(rwaId)}?tokens=true", ct);
     }
 
-    public Task<RwaTickersDto?> GetRwaTickersAsync(string rwaId, bool depth = true, CancellationToken ct = default)
+    public Task<RwaTickersDto?> GetRwaTickersAsync(string rwaId, bool depth = true, int page = 1, CancellationToken ct = default)
     {
         RequirePro("rwas/{id}/tickers");
+        ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
         string depthValue = depth ? "true" : "false";
         return GetAsync<RwaTickersDto>(
-            $"rwas/{Escape(rwaId)}/tickers?depth={depthValue}&dex_pair_format=contract_address", ct);
+            Invariant($"rwas/{Escape(rwaId)}/tickers?depth={depthValue}&dex_pair_format=contract_address&page={page}"), ct);
     }
 
     public async Task<IReadOnlyList<CoinMarketDto>> GetCoinMarketsAsync(IReadOnlyCollection<string> coinIds, CancellationToken ct = default)
