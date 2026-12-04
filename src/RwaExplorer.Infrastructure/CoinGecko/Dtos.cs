@@ -1,6 +1,8 @@
 // DTOs mirror the CoinGecko payloads observed in the data POC (see tests/Fixtures).
 // Only the fields the app uses are declared; unknown fields are ignored.
 
+using System.Text.Json.Serialization;
+
 namespace RwaExplorer.Infrastructure.CoinGecko;
 
 // ───────────── /rwas/* ─────────────
@@ -38,7 +40,7 @@ public sealed record TokenizedMarketDataDto(
     double? CurrentPrice,
     double? MarketCap,
     double? TotalVolume,
-    double? PriceChangePercentage24h,
+    [property: JsonPropertyName("price_change_percentage_24h")] double? PriceChangePercentage24h,
     DateTime? LastUpdated);
 
 public sealed record RwaDetailDto(
@@ -90,7 +92,7 @@ public sealed record CoinMarketDto(
     double? CurrentPrice,
     double? MarketCap,
     double? TotalVolume,
-    double? PriceChangePercentage24h,
+    [property: JsonPropertyName("price_change_percentage_24h")] double? PriceChangePercentage24h,
     double? CirculatingSupply,
     double? TotalSupply,
     DateTime? LastUpdated);

@@ -95,6 +95,26 @@ public class DeserializationTests
     }
 
     [Fact]
+    public void Coin_markets_read_the_24h_price_change()
+    {
+        // The snake_case policy alone maps this property to "price_change_percentage24h" (no underscore before
+        // the digits), which CoinGecko does not send: the name must be explicit.
+        List<CoinMarketDto> coins = Fixtures.Deserialize<List<CoinMarketDto>>("coins-markets.json");
+
+        CoinMarketDto paxg = Assert.Single(coins, c => c.Id == "pax-gold");
+        Assert.NotNull(paxg.PriceChangePercentage24h);
+        Assert.True(coins.Count(c => c.PriceChangePercentage24h != null) > coins.Count / 2);
+    }
+
+    [Fact]
+    public void Rwa_markets_read_the_24h_price_change()
+    {
+        List<RwaMarketDto> markets = Fixtures.Deserialize<List<RwaMarketDto>>("rwas-markets.json");
+
+        Assert.Contains(markets, m => m.TokenizedMarketData?.PriceChangePercentage24h != null);
+    }
+
+    [Fact]
     public void Issuer_detail_lists_tokens_with_platforms_but_no_rwa()
     {
         RwaIssuerDetailDto paxos = Fixtures.Deserialize<RwaIssuerDetailDto>("rwas-issuer-paxos.json");

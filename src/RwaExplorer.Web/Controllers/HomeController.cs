@@ -8,18 +8,28 @@ namespace RwaExplorer.Web.Controllers;
 
 public class HomeController : Controller
 {
-    private readonly MarketReader _reader;
+    private readonly MatrixReader _reader;
 
-    public HomeController(MarketReader reader)
+    public HomeController(MatrixReader reader)
     {
         _reader = reader;
     }
 
-    /// <summary>Dashboard. Reads the database only, never the API.</summary>
+    /// <summary>
+    /// Dashboard. Reads the database only, never the API: one query for the latest state of every Solana token,
+    /// from which the totals and the lists are computed in memory.
+    /// </summary>
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        MarketSummary summary = await _reader.SummaryAsync(ct);
-        return View(new HomeIndexModel(summary));
+        IReadOnlyList<TokenStateRow> tokens = await _reader.LatestRowsAsync(ct);
+        MarketSummary summary = MarketAggregator.Summarize(tokens.Select(t => t.ToMarketRow()));
+        DashboardOptions options = DashboardOptions.Default;
+        var model = new HomeIndexModel(
+            summary,
+            DashboardFacts.Movers(tokens, options),
+            DashboardFacts.HighValueLowLiquidity(tokens, options),
+            options);
+        return View(model);
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
