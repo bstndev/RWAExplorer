@@ -478,3 +478,46 @@ select.input {
   .legend li { grid-template-columns: 5.5rem 3.5rem 1fr; }
   .kpi-value { font-size: 1.4rem; }
 }
+
+/* ---------- Dashboard ---------- */
+
+.dash-callout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0.75rem 0 0;
+  font-weight: 600;
+}
+
+.dash-callout .muted { font-weight: 400; font-size: 0.85rem; }
+
+.dash-subhead {
+  margin: 1.25rem 0 0.35rem;
+}
+
+.dash-caption {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0 0 0.75rem;
+  max-width: 80ch;
+}
+
+.table-wrap + .dash-caption { margin: 0.6rem 0 0; }
+
+.dash-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-movers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 0 var(--gap);
+}
+
+.dash-movers .dash-subhead { margin-top: 0.25rem; }

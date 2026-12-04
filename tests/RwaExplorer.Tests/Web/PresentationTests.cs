@@ -105,7 +105,7 @@ public class HomeIndexModelTests
         {
             new TokenMarketRow(1, "nvidia", "stock", "xstocks", null, ValueStatus.Unverified, 10_000, LiquidityClass.Thin),
         };
-        var model = new HomeIndexModel(MarketAggregator.Summarize(rows));
+        var model = HomeModelTestData.Model(MarketAggregator.Summarize(rows));
 
         KpiTileModel liquidity = model.Tiles.Single(t => t.Label == "Onchain liquidity");
         Assert.Equal("$10.0k", liquidity.Value);
