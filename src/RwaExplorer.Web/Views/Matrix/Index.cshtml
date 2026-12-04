@@ -17,18 +17,6 @@
 }
 else
 {
-    @if (Model.Insights.Count > 0)
-    {
-        <section class="card mx-insights" aria-label="Key facts">
-            <ul>
-                @foreach (MatrixInsight insight in Model.Insights)
-                {
-                    <li><a href="@insight.Href">@insight.Text</a></li>
-                }
-            </ul>
-        </section>
-    }
-
     <section class="card">
         <form class="filters mx-filters" method="get" action="/matrix" data-matrix-filters>
             <label class="mx-field">

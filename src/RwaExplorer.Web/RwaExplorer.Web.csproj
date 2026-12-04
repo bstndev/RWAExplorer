@@ -17,6 +17,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Inter (SIL Open Font License, see Og/Fonts/OFL.txt), embedded so the share image renders the same everywhere. -->
+    <EmbeddedResource Include="Og\Fonts\*.ttf" LogicalName="RwaExplorer.Web.Og.Fonts.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Pre-filled database shipped with the app (added to Git once, before submission). -->
     <None Include="seed\*.db" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

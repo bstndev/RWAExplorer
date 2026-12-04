@@ -16,7 +16,6 @@ public static class SiteNav
         new NavItem("Tokens", "/tokens", new[] { "/tokens", "/token" }),
         new NavItem("Matrix", "/matrix", new[] { "/matrix" }),
         new NavItem("Wallet", "/wallet", new[] { "/wallet" }),
-        new NavItem("Pulse", "/report", new[] { "/report" }),
     };
 
     /// <summary>True when the request path belongs to this entry ("/rwa/nvidia" activates "RWAs").</summary>

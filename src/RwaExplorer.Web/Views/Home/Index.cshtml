@@ -2,6 +2,29 @@
 @{
     ViewData["Title"] = "Solana RWA market";
     MarketAggregate totals = Model.Summary.Totals;
+    string origin = Context.Request.Scheme + "://" + Context.Request.Host;
+}
+
+@section Head {
+    @if (Model.SharedPulse != null)
+    {
+        PulseDay card = Model.SharedPulse;
+        string description = card.Insights.Count > 0
+            ? card.Insights[0].Headline
+            : "Tokenized real-world assets on Solana: value, issuers and the liquidity you can actually trade.";
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="RWAExplorer" />
+        <meta property="og:title" content="@card.Title" />
+        <meta property="og:description" content="@description" />
+        <meta property="og:url" content="@(origin + PulseLinks.SharePath(card.Day))" />
+        <meta property="og:image" content="@(origin + PulseLinks.ImagePath(card.Day))" />
+        <meta property="og:image:width" content="@OgCardRenderer.Width" />
+        <meta property="og:image:height" content="@OgCardRenderer.Height" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="@card.Title" />
+        <meta name="twitter:description" content="@description" />
+        <meta name="twitter:image" content="@(origin + PulseLinks.ImagePath(card.Day))" />
+    }
 }
 
 <section class="page-head">
@@ -21,6 +44,61 @@ else
             <partial name="_KpiTile" model="tile" />
         }
     </section>
+
+    <div class="@(Model.Pulse != null ? "grid-2 pulse-band" : "pulse-band")">
+        <section class="card" aria-labelledby="this-week">
+            <h2 id="this-week">This week on Solana</h2>
+            @if (Model.Pulse == null)
+            {
+                <p class="muted">Not enough history yet: the daily read starts once a full day of market data is stored.</p>
+            }
+            else
+            {
+                <p class="dash-caption">@Model.PulseCaption</p>
+                @if (Model.Pulse.Insights.Count == 0)
+                {
+                    <p class="muted">A quiet week: no rule reached its threshold.</p>
+                }
+                else
+                {
+                    <ul class="pulse-list">
+                        @foreach (Insight insight in Model.Pulse.Insights)
+                        {
+                            <li>@insight.Headline</li>
+                        }
+                    </ul>
+                }
+            }
+
+            @if (Model.MarketFacts.Count > 0)
+            {
+                <h3 class="dash-subhead">Key facts</h3>
+                <ul class="pulse-facts">
+                    @foreach (MatrixInsight fact in Model.MarketFacts)
+                    {
+                        <li><a href="@fact.Href">@fact.Text</a></li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @if (Model.Pulse != null)
+        {
+            PulseDay pulse = Model.Pulse;
+            string shareUrl = origin + PulseLinks.SharePath(pulse.Day);
+            <section class="card pulse-share" aria-labelledby="share-card">
+                <h2 id="share-card">Daily card</h2>
+                <img class="pulse-card" src="@PulseLinks.ImagePath(pulse.Day)" width="@OgCardRenderer.Width" height="@OgCardRenderer.Height"
+                     alt="@(pulse.Title): @DisplayFormat.Usd(pulse.ValueUsd) tokenized on Solana" loading="lazy" />
+                <div class="pulse-actions">
+                    <a class="btn" href="@PulseLinks.XIntentUrl(PulseLinks.ShareText(pulse), shareUrl)" target="_blank" rel="noopener">Share on X</a>
+                    <a class="btn btn-ghost" href="@PulseLinks.ImagePath(pulse.Day)" download="@PulseLinks.ImageFileName(pulse.Day)">Download PNG</a>
+                    <button class="btn btn-ghost" type="button" data-copy="@shareUrl">Copy link</button>
+                </div>
+                <p class="dash-caption">The link opens this dashboard; X, Telegram and Discord show the card above as its preview.</p>
+            </section>
+        }
+    </div>
 
     <div class="grid-2">
         <section class="card">
@@ -145,70 +223,62 @@ else
         }
     </section>
 
-    <div class="grid-2">
-        <section class="card">
-            <h2>Top movers, 24 h</h2>
-            <p class="dash-caption">@Model.MoversRule</p>
-            @if (!Model.HasMovers)
-            {
-                <partial name="_EmptyState" model="@(new EmptyStateModel("No reliable 24 h price change in the latest data yet."))" />
-            }
-            else
-            {
-                <div class="dash-movers">
-                    @{
-                        var sides = new[]
-                        {
-                            (Title: "Gainers", Id: "top-gainers", Rows: Model.Movers.Gainers, Empty: "No token rose in the last 24 h."),
-                            (Title: "Losers", Id: "top-losers", Rows: Model.Movers.Losers, Empty: "No token fell in the last 24 h."),
-                        };
-                    }
-                    @foreach (var side in sides)
+    <section class="card">
+        <h2>Top movers, 24 h</h2>
+        <p class="dash-caption">@Model.MoversRule</p>
+        @if (!Model.HasMovers)
+        {
+            <partial name="_EmptyState" model="@(new EmptyStateModel("No reliable 24 h price change in the latest data yet."))" />
+        }
+        else
+        {
+            <div class="dash-movers">
+                @{
+                    var sides = new[]
                     {
-                        <div>
-                            <h3 class="dash-subhead">@side.Title</h3>
-                            @if (side.Rows.Count == 0)
-                            {
-                                <p class="muted">@side.Empty</p>
-                            }
-                            else
-                            {
-                                <table class="table" id="@side.Id">
-                                    <thead>
+                        (Title: "Gainers", Id: "top-gainers", Rows: Model.Movers.Gainers, Empty: "No token rose in the last 24 h."),
+                        (Title: "Losers", Id: "top-losers", Rows: Model.Movers.Losers, Empty: "No token fell in the last 24 h."),
+                    };
+                }
+                @foreach (var side in sides)
+                {
+                    <div>
+                        <h3 class="dash-subhead">@side.Title</h3>
+                        @if (side.Rows.Count == 0)
+                        {
+                            <p class="muted">@side.Empty</p>
+                        }
+                        else
+                        {
+                            <table class="table" id="@side.Id">
+                                <thead>
+                                    <tr>
+                                        <th>Token</th>
+                                        <th class="num">Price</th>
+                                        <th class="num">24 h</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (TokenStateRow t in side.Rows)
+                                    {
+                                        string delta = t.PriceChange24hPct > 0 ? "delta-up" : "delta-down";
                                         <tr>
-                                            <th>Token</th>
-                                            <th class="num">Price</th>
-                                            <th class="num">24 h</th>
+                                            <td>
+                                                <a href="@HomeIndexModel.TokenHref(t)">@t.Label</a>
+                                                <span class="dash-sub">@t.RwaName</span>
+                                            </td>
+                                            <td class="num">@DisplayFormat.Usd(t.PriceUsd)</td>
+                                            <td class="num @delta">@DisplayFormat.Change(t.PriceChange24hPct)</td>
                                         </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (TokenStateRow t in side.Rows)
-                                        {
-                                            string delta = t.PriceChange24hPct > 0 ? "delta-up" : "delta-down";
-                                            <tr>
-                                                <td>
-                                                    <a href="@HomeIndexModel.TokenHref(t)">@t.Label</a>
-                                                    <span class="dash-sub">@t.RwaName</span>
-                                                </td>
-                                                <td class="num">@DisplayFormat.Usd(t.PriceUsd)</td>
-                                                <td class="num @delta">@DisplayFormat.Change(t.PriceChange24hPct)</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            }
-                        </div>
-                    }
-                </div>
-            }
-        </section>
-
-        <section class="card">
-            <h2>Latest Pulse</h2>
-            <p class="dash-caption">A short daily read of the Solana RWA market: what moved, what is new, where liquidity is missing.</p>
-            <partial name="_EmptyState" model="@(new EmptyStateModel("No Pulse report published yet.", "Open Pulse", "/report"))" />
-        </section>
-    </div>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </section>
 
     <script type="application/json" id="value-by-type-data">@Json.Serialize(new
     {
@@ -227,6 +297,22 @@ else
             if (data) {
                 var d = JSON.parse(data.textContent);
                 RwaCharts.donut(document.getElementById('value-by-type'), d.labels, d.values);
+            }
+
+            // "Copy link" of the daily card: the button shows the result for a moment.
+            var copy = document.querySelector('[data-copy]');
+            if (copy && navigator.clipboard) {
+                var label = copy.textContent;
+                copy.addEventListener('click', function () {
+                    navigator.clipboard.writeText(copy.getAttribute('data-copy')).then(function () {
+                        copy.textContent = 'Link copied';
+                    }, function () {
+                        copy.textContent = 'Copy failed';
+                    });
+                    setTimeout(function () { copy.textContent = label; }, 1800);
+                });
+            } else if (copy) {
+                copy.hidden = true;
             }
         })();
     </script>

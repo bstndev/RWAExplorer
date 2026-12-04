@@ -21,6 +21,12 @@ builder.Services.AddMemoryCache();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddRwaExplorerInfrastructure(builder.Configuration);
 
+// Daily read of the market ("This week on Solana") and its share image, both computed on demand from the snapshots.
+builder.Services.AddScoped<RwaExplorer.Web.Pulse.PulseService>();
+builder.Services.AddSingleton(new RwaExplorer.Web.Og.OgImageStore(
+    builder.Configuration[RwaExplorer.Web.Og.OgImageStore.DirectoryKey]
+    ?? RwaExplorer.Web.Og.OgImageStore.DefaultDirectory(builder.Configuration.GetConnectionString("Default"))));
+
 // Wallet page: public sample wallets for the "Try with a sample wallet" button (none by default).
 builder.Services.Configure<RwaExplorer.Web.Models.WalletOptions>(
     builder.Configuration.GetSection(RwaExplorer.Web.Models.WalletOptions.SectionName));
@@ -147,6 +153,9 @@ app.MapPost("/admin/sync/{job}", async (string job, HttpRequest request, SyncRun
 
     return Results.Ok(outcome);
 });
+
+// The daily read lives on the dashboard: old report links land there.
+app.MapGet("/report/{**rest}", () => Results.Redirect("/"));
 
 app.MapControllerRoute(
     name: "default",

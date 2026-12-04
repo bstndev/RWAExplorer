@@ -7,10 +7,10 @@ namespace RwaExplorer.Web.Models;
 /// <summary>One choice of a filter drop-down: the value sent in the query string and the text shown.</summary>
 public sealed record MatrixFilterOption(string Value, string Label);
 
-/// <summary>A headline sentence of the matrix page and the page or row it points to.</summary>
+/// <summary>A key fact of the RWA × issuer market (shown on the dashboard) and the matrix view or row it points to.</summary>
 public sealed record MatrixInsight(string Text, string Href);
 
-/// <summary>The RWA × issuer matrix page: the filtered matrix, the choices of its filters and its headline sentences.</summary>
+/// <summary>The RWA × issuer matrix page: the filtered matrix and the choices of its filters.</summary>
 /// <param name="ShowAll">True to show every row kept by the filter; otherwise only the <see cref="RowLimit"/> largest.</param>
 /// <param name="Rows">Rows shown: the largest <see cref="RowLimit"/> of the matrix, or all of them.</param>
 /// <param name="ColumnIndexes">Indexes (in <c>Matrix.Columns</c> and in each row's cells) of the columns that have
@@ -30,8 +30,7 @@ public sealed record MatrixPageModel(
     IReadOnlyList<int> ColumnIndexes,
     IReadOnlyList<MatrixFilterOption> AssetTypes,
     IReadOnlyList<MatrixFilterOption> Issuers,
-    string IssuerSummary,
-    IReadOnlyList<MatrixInsight> Insights)
+    string IssuerSummary)
 {
     /// <summary>
     /// Rows shown by default. The market has over a thousand RWAs on Solana, most of them tiny: the default view keeps
@@ -101,8 +100,8 @@ public sealed record MatrixPageModel(
     }
 
     /// <summary>
-    /// Builds the page from the latest state of every token. The filter choices and the headline sentences
-    /// always cover the whole market, so a filter never hides the way back.
+    /// Builds the page from the latest state of every token. The filter choices always cover the whole market,
+    /// so a filter never hides the way back.
     /// </summary>
     public static MatrixPageModel Create(IReadOnlyList<TokenStateRow> tokens, MatrixFilter filter, bool showAll)
     {
@@ -157,8 +156,7 @@ public sealed record MatrixPageModel(
             columnIndexes,
             AssetTypeOptions(all),
             IssuerOptions(all),
-            IssuerSummaryText(all, applied, usesDefaultIssuers),
-            MatrixInsights.Build(all.Facts));
+            IssuerSummaryText(all, applied, usesDefaultIssuers));
     }
 
     /// <summary>Known issuers with at least <see cref="DefaultIssuerMinRwas"/> RWAs, in the order of the columns.</summary>

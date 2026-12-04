@@ -5,7 +5,7 @@ using RwaExplorer.Web.Models;
 namespace RwaExplorer.Web.Formatting;
 
 /// <summary>
-/// Headline sentences of the matrix page, written from <see cref="MatrixFacts"/> (whole market, no filter).
+/// Key facts of the RWA × issuer market, shown on the dashboard and linking to the matrix, written from <see cref="MatrixFacts"/> (whole market, no filter).
 /// Every number comes from the facts; a sentence whose numbers are missing is left out rather than guessed.
 /// </summary>
 public static class MatrixInsights

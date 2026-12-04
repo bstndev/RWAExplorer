@@ -79,7 +79,6 @@ public class SiteNavTests
     [InlineData("/rwa/nvidia", "RWAs")]
     [InlineData("/token/XsC9qvGR", "Tokens")]
     [InlineData("/issuer/ondo", "Issuers")]
-    [InlineData("/report/2026-12-04", "Pulse")]
     public void Exactly_one_entry_is_active(string path, string expected)
     {
         List<NavItem> active = SiteNav.Items.Where(i => SiteNav.IsActive(i, new PathString(path))).ToList();
@@ -93,6 +92,7 @@ public class SiteNavTests
     {
         Assert.DoesNotContain(SiteNav.Items, i => SiteNav.IsActive(i, new PathString("/about")));
         Assert.DoesNotContain(SiteNav.Items, i => SiteNav.IsActive(i, new PathString("/rwasomething")));
+        Assert.DoesNotContain(SiteNav.Items, i => SiteNav.IsActive(i, new PathString("/report/2026-12-04")));
     }
 }
 

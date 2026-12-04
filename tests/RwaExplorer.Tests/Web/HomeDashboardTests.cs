@@ -1,21 +1,26 @@
 using RwaExplorer.Core.Analytics;
 using RwaExplorer.Core.Domain;
 using RwaExplorer.Tests.Analytics.Insights;
+using RwaExplorer.Web.Formatting;
 using RwaExplorer.Web.Models;
+using RwaExplorer.Web.Pulse;
 
 namespace RwaExplorer.Tests.Web;
 
 internal static class HomeModelTestData
 {
     /// <summary>A dashboard model built the way the controller builds it.</summary>
-    public static HomeIndexModel Model(IReadOnlyList<TokenStateRow> tokens)
+    public static HomeIndexModel Model(IReadOnlyList<TokenStateRow> tokens, PulseDay? pulse = null)
     {
         MarketSummary summary = MarketAggregator.Summarize(tokens.Select(t => t.ToMarketRow()));
         return new HomeIndexModel(
             summary,
             DashboardFacts.Movers(tokens),
             DashboardFacts.HighValueLowLiquidity(tokens),
-            DashboardOptions.Default);
+            DashboardOptions.Default,
+            pulse,
+            pulse,
+            MatrixInsights.Build(MatrixBuilder.Facts(tokens)));
     }
 
     /// <summary>A dashboard model with the given totals and empty lists.</summary>
@@ -25,7 +30,10 @@ internal static class HomeModelTestData
             summary,
             DashboardFacts.Movers(Array.Empty<TokenStateRow>()),
             DashboardFacts.HighValueLowLiquidity(Array.Empty<TokenStateRow>()),
-            DashboardOptions.Default);
+            DashboardOptions.Default,
+            null,
+            null,
+            Array.Empty<MatrixInsight>());
     }
 }
 

@@ -142,7 +142,6 @@ public class MatrixPageModelTests
         Assert.Equal("xstocks,paxos,ondo", string.Join(",", page.Issuers.Select(o => o.Value)));
         Assert.Equal("XSTOCKS (2 RWAs)", page.Issuers[0].Label);
         Assert.Equal("PAXOS (1 RWA)", page.Issuers[1].Label);
-        Assert.StartsWith("1 of 3 RWAs", page.Insights[0].Text, StringComparison.Ordinal);
         Assert.True(page.IsFiltered);
     }
 
@@ -261,13 +260,13 @@ public class MatrixPageModelTests
     }
 
     [Fact]
-    public void An_empty_database_has_no_data_and_no_insight()
+    public void An_empty_database_has_no_data_and_no_key_fact()
     {
         MatrixPageModel page = MatrixPageModel.Create(Array.Empty<TokenStateRow>(), MatrixFilter.None, false);
 
         Assert.False(page.HasData);
         Assert.Empty(page.Rows);
-        Assert.Empty(page.Insights);
+        Assert.Empty(MatrixInsights.Build(MatrixBuilder.Facts(Array.Empty<TokenStateRow>())));
     }
 }
 
