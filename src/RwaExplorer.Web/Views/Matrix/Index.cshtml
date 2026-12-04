@@ -1,0 +1,164 @@
+@model MatrixPageModel
+@{
+    ViewData["Title"] = "RWA × issuer matrix";
+    RwaIssuerMatrix matrix = Model.Matrix;
+    MatrixFilter filter = Model.Filter;
+    var classes = new[] { LiquidityClass.Tradable, LiquidityClass.Thin, LiquidityClass.Illiquid, LiquidityClass.NoData };
+}
+
+<section class="page-head">
+    <h1>RWA × issuer matrix</h1>
+    <p class="lead">Which issuers tokenize which real-world assets on Solana, and which version you can actually trade.</p>
+</section>
+
+@if (!Model.HasData)
+{
+    <partial name="_EmptyState" model="@(new EmptyStateModel("No market data yet. Run the market sync (see README) to fill the database."))" />
+}
+else
+{
+    @if (Model.Insights.Count > 0)
+    {
+        <section class="card mx-insights" aria-label="Key facts">
+            <ul>
+                @foreach (MatrixInsight insight in Model.Insights)
+                {
+                    <li><a href="@insight.Href">@insight.Text</a></li>
+                }
+            </ul>
+        </section>
+    }
+
+    <section class="card">
+        <form class="filters mx-filters" method="get" action="/matrix" data-matrix-filters>
+            <label class="mx-field">
+                <span class="muted">Asset type</span>
+                <select class="input" name="@MatrixQuery.AssetTypeKey">
+                    <option value="">All types</option>
+                    @foreach (FilterOption option in Model.AssetTypes)
+                    {
+                        <option value="@option.Value" selected="@(option.Value == filter.AssetType)">@option.Label</option>
+                    }
+                </select>
+            </label>
+            <label class="mx-field">
+                <span class="muted">Issuer</span>
+                <select class="input" name="@MatrixQuery.IssuerKey">
+                    <option value="">All issuers</option>
+                    @foreach (FilterOption option in Model.Issuers)
+                    {
+                        <option value="@option.Value" selected="@(option.Value == filter.IssuerId)">@option.Label</option>
+                    }
+                </select>
+            </label>
+            <label class="mx-check">
+                <input type="checkbox" name="@MatrixQuery.MultiIssuerKey" value="true" checked="@filter.MultiIssuerOnly" />
+                <span>2+ issuers only</span>
+            </label>
+            @if (Model.ShowAll)
+            {
+                <input type="hidden" name="@MatrixQuery.ShowAllKey" value="true" />
+            }
+            <span class="mx-actions">
+                <button class="btn" type="submit">Apply</button>
+                @if (Model.IsFiltered)
+                {
+                    <a class="btn btn-ghost" href="/matrix">Clear</a>
+                }
+            </span>
+        </form>
+
+        @if (matrix.Rows.Count == 0)
+        {
+            <partial name="_EmptyState" model="@(new EmptyStateModel("No RWA matches these filters.", "Clear filters", "/matrix"))" />
+        }
+        else
+        {
+            string rwaWord = matrix.Rows.Count == 1 ? "RWA" : "RWAs";
+            string issuerWord = Model.ColumnIndexes.Count == 1 ? "issuer" : "issuers";
+            <p class="muted mx-count">
+                @if (Model.HiddenRowCount > 0)
+                {
+                    <text>The @DisplayFormat.Count(Model.Rows.Count) largest of @DisplayFormat.Count(matrix.Rows.Count) @rwaWord</text>
+                }
+                else
+                {
+                    <text>@DisplayFormat.Count(matrix.Rows.Count) @rwaWord</text>
+                }
+                × @DisplayFormat.Count(Model.ColumnIndexes.Count) @issuerWord, largest verified value first.
+                @if (Model.HiddenRowCount > 0)
+                {
+                    <a href="@Model.ShowAllUrl">Show all</a>
+                }
+                Hover, focus or tap a cell for details.
+            </p>
+
+            <div class="mx-wrap" tabindex="0" role="region" aria-label="RWA by issuer matrix, scrollable"
+                 data-show-all-url="@(Model.HiddenRowCount > 0 ? Model.ShowAllUrl : null)">
+                <table class="mx">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="mx-corner">RWA <span aria-hidden="true">╲</span> Issuer</th>
+                            @foreach (int c in Model.ColumnIndexes)
+                            {
+                                MatrixColumn column = matrix.Columns[c];
+                                <th scope="col" class="mx-col">
+                                    @if (column.IssuerId == MarketAggregator.UnknownKey)
+                                    {
+                                        <span title="Tokens whose issuer CoinGecko does not name">@column.IssuerName</span>
+                                    }
+                                    else
+                                    {
+                                        <a href="/issuer/@Uri.EscapeDataString(column.IssuerId)">@column.IssuerName</a>
+                                    }
+                                    <span class="mx-sub">@DisplayFormat.Count(column.RwaCount) @(column.RwaCount == 1 ? "RWA" : "RWAs")</span>
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (MatrixRow row in Model.Rows)
+                        {
+                            <tr id="@MatrixInsights.RowId(row.RwaId)">
+                                <th scope="row"><a href="/rwa/@Uri.EscapeDataString(row.RwaId)" title="@row.RwaName">@row.RwaName</a><span class="mx-sub">@DisplayFormat.Usd(row.ValueUsd) · @row.IssuerCount @(row.IssuerCount == 1 ? "issuer" : "issuers")</span></th>
+                                @foreach (int c in Model.ColumnIndexes)
+                                {
+                                    MatrixCell? cell = row.Cells[c];
+                                    if (cell == null)
+                                    {
+                                        @:<td></td>
+                                    }
+                                    else
+                                    {
+                                        <td><a class="mx-cell mx-@LiquidityText.CssClass(cell.LiquidityClass)" href="/token/@Uri.EscapeDataString(cell.Main.Mint)" title="@MatrixCellText.Tooltip(cell, matrix.Columns[c].IssuerName)"><span class="mx-ticker">@MatrixCellText.Label(cell)</span>@if (cell.TokenCount > 1) {<span class="mx-more">+@(cell.TokenCount - 1)</span>}</a></td>
+                                    }
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.HiddenRowCount > 0)
+            {
+                <p class="mx-count"><a href="@Model.ShowAllUrl">Show the @DisplayFormat.Count(Model.HiddenRowCount) other @(Model.HiddenRowCount == 1 ? "RWA" : "RWAs")</a></p>
+            }
+        }
+
+        <ul class="mx-legend" aria-label="Legend">
+            @foreach (LiquidityClass c in classes)
+            {
+                <li title="@LiquidityText.Definition(c)">
+                    <span class="mx-swatch mx-@LiquidityText.CssClass(c)" aria-hidden="true"></span>
+                    @LiquidityText.Label(c)
+                </li>
+            }
+            <li><span class="mx-swatch mx-swatch-none" aria-hidden="true"></span> No token from this issuer</li>
+            <li><span class="mx-more">+n</span> more tokens from the same issuer</li>
+        </ul>
+        <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+    </section>
+}
+
+@section Scripts {
+    <script src="~/js/matrix.js" asp-append-version="true"></script>
+}

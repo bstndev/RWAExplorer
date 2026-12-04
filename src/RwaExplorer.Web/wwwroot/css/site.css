@@ -478,3 +478,181 @@ select.input {
   .legend li { grid-template-columns: 5.5rem 3.5rem 1fr; }
   .kpi-value { font-size: 1.4rem; }
 }
+
+/* ---------- Matrix page (/matrix): RWA × issuer grid ---------- */
+
+.mx-insights ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.mx-insights a { color: var(--text); }
+.mx-insights a:hover { color: var(--accent-strong); }
+
+.mx-filters { align-items: flex-end; gap: 0.5rem 0.9rem; }
+.mx-field { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.8rem; }
+.mx-check { display: flex; align-items: center; gap: 0.4rem; min-height: 2.1rem; cursor: pointer; }
+.mx-actions { display: flex; gap: 0.5rem; }
+.mx-count { font-size: 0.85rem; margin-bottom: 0.5rem; }
+
+/* Scrolls both ways inside the card, so the header row and the RWA column can stay in view. */
+.mx-wrap {
+  overflow: auto;
+  max-height: min(75vh, 900px);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overscroll-behavior-x: contain;
+}
+
+.mx {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.82rem;
+  min-width: 100%;
+}
+
+.mx th,
+.mx td {
+  padding: 3px;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  vertical-align: middle;
+}
+
+.mx thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.4rem 0.45rem;
+  min-width: 5.25rem;
+  max-width: 7rem;
+  text-align: left;
+  font-weight: 600;
+  line-height: 1.2;
+  background: var(--surface-2);
+}
+
+.mx thead th a { color: var(--text); }
+.mx .mx-sub { display: block; color: var(--muted); font-size: 0.72rem; font-weight: 400; white-space: nowrap; }
+
+.mx tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  font-weight: 500;
+  padding: 0.3rem 0.6rem;
+  width: 11.5rem;
+  min-width: 11.5rem;
+  max-width: 11.5rem;
+}
+
+.mx tbody th a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.mx thead th.mx-corner {
+  left: 0;
+  z-index: 3;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  min-width: 11.5rem;
+}
+
+.mx tbody tr:hover > * { background: var(--surface-2); }
+
+/* Row reached through /matrix#rwa-{id} (matrix.js places it just below the header row) */
+.mx tbody tr { scroll-margin-top: 6.5rem; }
+.mx tbody tr:target > * { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
+.mx tbody tr:target > th { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* A cell: the main token, coloured by its liquidity class. */
+.mx-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+  border: 1px solid var(--cell, var(--nodata));
+  background: color-mix(in srgb, var(--cell, var(--nodata)) 30%, var(--surface));
+  color: var(--text);
+  max-width: 6.5rem;
+}
+
+.mx-cell:hover,
+.mx-cell:focus-visible {
+  color: var(--text);
+  text-decoration: none;
+  background: color-mix(in srgb, var(--cell, var(--nodata)) 55%, var(--surface));
+}
+
+.mx-ticker { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.mx-more { flex: none; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mx-cell .mx-more { color: var(--text); opacity: 0.8; }
+
+.mx-badge-tradable { --cell: var(--tradable); }
+.mx-badge-thin     { --cell: var(--thin); }
+.mx-badge-illiquid { --cell: var(--illiquid); }
+.mx-badge-nodata   { --cell: var(--nodata); }
+
+.mx-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.mx-legend li { display: flex; align-items: center; gap: 0.4rem; }
+
+.mx-swatch {
+  display: inline-block;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 3px;
+  border: 1px solid var(--cell, var(--border));
+  background: color-mix(in srgb, var(--cell, var(--nodata)) 30%, var(--surface));
+}
+
+.mx-swatch-none { background: var(--surface); border-color: var(--border); }
+
+/* Tooltip (matrix.js); without script the native title is used. */
+.mx-tip {
+  position: fixed;
+  z-index: 50;
+  max-width: 18rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  white-space: pre-line;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.mx-tip[hidden] { display: none; }
+
+@media (max-width: 640px) {
+  .mx tbody th,
+  .mx thead th.mx-corner { width: 8.5rem; min-width: 8.5rem; max-width: 8.5rem; }
+  .mx thead th { min-width: 5rem; }
+  .mx-cell { max-width: 6rem; }
+}
