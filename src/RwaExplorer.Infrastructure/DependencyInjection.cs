@@ -64,6 +64,7 @@ public static class DependencyInjection
 
         // Read models for the matrix and the report (database only, no API call)
         services.AddScoped<MatrixReader>();
+        services.AddScoped<MarketStateReader>();
 
         // Background sync
         services.AddOptions<SyncOptions>().Bind(configuration.GetSection(SyncOptions.SectionName));
