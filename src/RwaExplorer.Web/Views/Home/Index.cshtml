@@ -29,7 +29,7 @@ else
                 <canvas id="value-by-type" aria-label="Verified value by asset type"></canvas>
             </div>
             <p class="dash-callout">
-                <a href="/matrix">@Model.MultiIssuerSentence</a>
+                <a href="/matrix?multi=true">@Model.MultiIssuerSentence</a>
                 <span class="muted">Compare the versions in the RWA × issuer matrix.</span>
             </p>
             <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
@@ -206,7 +206,7 @@ else
         <section class="card">
             <h2>Latest Pulse</h2>
             <p class="dash-caption">A short daily read of the Solana RWA market: what moved, what is new, where liquidity is missing.</p>
-            <partial name="_EmptyState" model="@(new EmptyStateModel("No Pulse report published yet.", "Open Pulse", "/pulse"))" />
+            <partial name="_EmptyState" model="@(new EmptyStateModel("No Pulse report published yet.", "Open Pulse", "/report"))" />
         </section>
     </div>
 
