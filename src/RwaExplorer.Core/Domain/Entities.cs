@@ -74,16 +74,48 @@ public sealed class TokenSnapshot
     public Token? Token { get; set; }
 }
 
-/// <summary>Market depth of a token from CoinGecko tickers (Analyst plan).</summary>
+/// <summary>
+/// Latest market depth of a Solana token, from the CoinGecko tickers of its RWA (Analyst plan).
+/// One row per token, replaced on each refresh: no history.
+/// </summary>
 public sealed class TokenDepth
 {
     public int TokenId { get; set; }
-    public DateTime AtUtc { get; set; }
+    public DateTime FetchedAtUtc { get; set; }
+    /// <summary>Sum over the pools that are neither stale nor anomalous; null when unknown (never 0).</summary>
     public double? CostToMoveUp2PctUsd { get; set; }
+    /// <summary>Sum over the pools that are neither stale nor anomalous; null when unknown (never 0).</summary>
     public double? CostToMoveDown2PctUsd { get; set; }
-    public double? CexVolumeShare { get; set; }
+    /// <summary>DEX pools found for the token, stale and anomalous ones included.</summary>
+    public int PoolCount { get; set; }
+    /// <summary>Pools that enter the totals (neither stale nor anomalous).</summary>
+    public int CountedPoolCount { get; set; }
 
     public Token? Token { get; set; }
+    public List<TokenDepthPool> Pools { get; set; } = new List<TokenDepthPool>();
+}
+
+/// <summary>
+/// Depth of one DEX pool of a token, as of <see cref="TokenDepth.FetchedAtUtc"/>. The tickers carry no pool
+/// address: a pool is described by its DEX and the mint it is paired with (several pools can share both).
+/// </summary>
+public sealed class TokenDepthPool
+{
+    public int Id { get; set; }
+    public int TokenId { get; set; }
+    /// <summary>DEX name (Raydium (CLMM), Meteora, Orca…).</summary>
+    public string? MarketName { get; set; }
+    /// <summary>CoinGecko exchange id (raydium-clmm, meteora…).</summary>
+    public string? MarketId { get; set; }
+    /// <summary>Mint of the asset the token is paired with (USDC, SOL…), upper-cased as returned by CoinGecko.</summary>
+    public string? QuoteAddress { get; set; }
+    public double? CostToMoveUp2PctUsd { get; set; }
+    public double? CostToMoveDown2PctUsd { get; set; }
+    public double? Volume24hUsd { get; set; }
+    public bool IsStale { get; set; }
+    public bool IsAnomaly { get; set; }
+
+    public TokenDepth? Depth { get; set; }
 }
 
 /// <summary>Persisted state of a background sync job: lets the scheduler know whether a job is due,
