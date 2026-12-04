@@ -4,7 +4,7 @@ using RwaExplorer.Web.Formatting;
 namespace RwaExplorer.Web.Models;
 
 /// <summary>One choice of a filter drop-down: the value sent in the query string and the text shown.</summary>
-public sealed record FilterOption(string Value, string Label);
+public sealed record MatrixFilterOption(string Value, string Label);
 
 /// <summary>A headline sentence of the matrix page and the page or row it points to.</summary>
 public sealed record MatrixInsight(string Text, string Href);
@@ -19,8 +19,8 @@ public sealed record MatrixPageModel(
     bool ShowAll,
     IReadOnlyList<MatrixRow> Rows,
     IReadOnlyList<int> ColumnIndexes,
-    IReadOnlyList<FilterOption> AssetTypes,
-    IReadOnlyList<FilterOption> Issuers,
+    IReadOnlyList<MatrixFilterOption> AssetTypes,
+    IReadOnlyList<MatrixFilterOption> Issuers,
     IReadOnlyList<MatrixInsight> Insights)
 {
     /// <summary>
@@ -100,7 +100,7 @@ public sealed record MatrixPageModel(
     }
 
     /// <summary>Asset types of the RWAs, most RWAs first, then by name: "Stocks (31)".</summary>
-    public static IReadOnlyList<FilterOption> AssetTypeOptions(RwaIssuerMatrix matrix)
+    public static IReadOnlyList<MatrixFilterOption> AssetTypeOptions(RwaIssuerMatrix matrix)
     {
         ArgumentNullException.ThrowIfNull(matrix);
         return matrix.Rows
@@ -109,19 +109,19 @@ public sealed record MatrixPageModel(
             .Select(g => new { Key = g.Key, Count = g.Count(), Label = DisplayFormat.AssetType(g.Key) })
             .OrderByDescending(x => x.Count)
             .ThenBy(x => x.Label, StringComparer.Ordinal)
-            .Select(x => new FilterOption(x.Key, x.Label + " (" + DisplayFormat.Count(x.Count) + ")"))
+            .Select(x => new MatrixFilterOption(x.Key, x.Label + " (" + DisplayFormat.Count(x.Count) + ")"))
             .ToList();
     }
 
     /// <summary>Issuers in the order of the matrix columns: "xStocks (42 RWAs)".</summary>
-    public static IReadOnlyList<FilterOption> IssuerOptions(RwaIssuerMatrix matrix)
+    public static IReadOnlyList<MatrixFilterOption> IssuerOptions(RwaIssuerMatrix matrix)
     {
         ArgumentNullException.ThrowIfNull(matrix);
-        var options = new List<FilterOption>();
+        var options = new List<MatrixFilterOption>();
         foreach (MatrixColumn column in matrix.Columns)
         {
             string unit = column.RwaCount == 1 ? " RWA)" : " RWAs)";
-            options.Add(new FilterOption(column.IssuerId, column.IssuerName + " (" + DisplayFormat.Count(column.RwaCount) + unit));
+            options.Add(new MatrixFilterOption(column.IssuerId, column.IssuerName + " (" + DisplayFormat.Count(column.RwaCount) + unit));
         }
 
         return options;

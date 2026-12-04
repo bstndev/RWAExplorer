@@ -35,7 +35,7 @@ else
                 <span class="muted">Asset type</span>
                 <select class="input" name="@MatrixQuery.AssetTypeKey">
                     <option value="">All types</option>
-                    @foreach (FilterOption option in Model.AssetTypes)
+                    @foreach (MatrixFilterOption option in Model.AssetTypes)
                     {
                         <option value="@option.Value" selected="@(option.Value == filter.AssetType)">@option.Label</option>
                     }
@@ -45,7 +45,7 @@ else
                 <span class="muted">Issuer</span>
                 <select class="input" name="@MatrixQuery.IssuerKey">
                     <option value="">All issuers</option>
-                    @foreach (FilterOption option in Model.Issuers)
+                    @foreach (MatrixFilterOption option in Model.Issuers)
                     {
                         <option value="@option.Value" selected="@(option.Value == filter.IssuerId)">@option.Label</option>
                     }
