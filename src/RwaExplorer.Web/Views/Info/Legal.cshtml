@@ -9,30 +9,50 @@
     </div>
 </header>
 
-<section class="section" aria-label="Legal notice">
+<nav class="section" aria-label="On this page">
+    <div class="section__body">
+        <ul class="toc">
+            <li><a href="#publisher">Publisher</a></li>
+            <li><a href="#privacy">Privacy</a></li>
+            <li><a href="#hosting">Hosting</a></li>
+            <li><a href="#data">Data</a></li>
+        </ul>
+    </div>
+</nav>
+
+<div class="cols cols--2">
+<section class="section" id="publisher" aria-labelledby="h-publisher">
+    <header class="section__head"><h2 class="section__title" id="h-publisher">Publisher</h2></header>
     <div class="section__body prose">
-        <h2>Publisher</h2>
         <p>RWAExplorer is published by a private individual, as a non-commercial project.</p>
-        <p>Contact: <a href="mailto:hello@@@Model.Domain">hello@@@Model.Domain</a></p>
+        <p>Contact: <a href="mailto:contact@@@Model.Domain">contact@@@Model.Domain</a></p>
+    </div>
+</section>
 
-        <h2>Hosting</h2>
-        @if (Model.HostName == null)
-        {
-            <p class="note">Hosting provider: to be completed.</p>
-        }
-        else
-        {
-            <p>@Model.HostName</p>
-        }
-
-        <h2>Privacy</h2>
+<section class="section" id="privacy" aria-labelledby="h-privacy">
+    <header class="section__head"><h2 class="section__title" id="h-privacy">Privacy</h2></header>
+    <div class="section__body prose">
         <p>
             Wallet addresses entered on the site are used only to compute the exposure shown to you: they are
             <strong>never stored</strong> in a database and never logged. The result stays in server memory for about a minute so
             that reloading the page does not query the API again, then it is discarded. The site sets no tracking cookie.
         </p>
+    </div>
+</section>
 
-        <h2>Data</h2>
+<section class="section" id="hosting" aria-labelledby="h-hosting">
+    <header class="section__head"><h2 class="section__title" id="h-hosting">Hosting</h2></header>
+    <div class="section__body prose">
+        <p>
+            Hosting provider: Contabo GmbH, Aschauer Straße 32a, 81549 Munich, Germany.<br />
+            Email: <a href="mailto:info@contabo.com">info@contabo.com</a>
+        </p>
+    </div>
+</section>
+
+<section class="section" id="data" aria-labelledby="h-data">
+    <header class="section__head"><h2 class="section__title" id="h-data">Data</h2></header>
+    <div class="section__body prose">
         <p>
             Market data is provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>.
             It is shown for information only, without any guarantee of accuracy or completeness. Nothing on this site is financial
@@ -40,3 +60,4 @@
         </p>
     </div>
 </section>
+</div>
