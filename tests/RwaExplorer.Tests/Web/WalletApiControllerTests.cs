@@ -87,7 +87,7 @@ public class WalletApiControllerTests
         Assert.Equal("no-store", cacheControl);
         Assert.Equal(Wallet, Assert.Single(reader.Addresses)); // trimmed before the lookup
 
-        Assert.True(body.GetProperty("holdsRwa").GetBoolean());
+        Assert.Equal(1, body.GetProperty("positions").GetArrayLength());
         Assert.Equal(6_000, body.GetProperty("rwaValueUsd").GetDouble());
         Assert.Equal(6_300, body.GetProperty("walletValueUsd").GetDouble());
         JsonElement position = body.GetProperty("positions")[0];
@@ -111,7 +111,6 @@ public class WalletApiControllerTests
         (int status, _, JsonElement body) = await CallAsync(reader, Wallet);
 
         Assert.Equal(StatusCodes.Status200OK, status);
-        Assert.False(body.GetProperty("holdsRwa").GetBoolean());
         Assert.Equal(0, body.GetProperty("positions").GetArrayLength());
         Assert.Equal(0, body.GetProperty("byIssuer").GetArrayLength());
         Assert.Equal(0, body.GetProperty("rwaValueUsd").GetDouble());

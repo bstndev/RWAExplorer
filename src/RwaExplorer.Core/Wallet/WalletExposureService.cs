@@ -87,19 +87,11 @@ public static class WalletExposureService
             rwaShare = rwaValue.Value / walletTotal.Value;
         }
 
-        int rwaCount = sortedPositions.Select(p => p.RwaId).Distinct(StringComparer.Ordinal).Count();
-        int issuerCount = sortedPositions
-            .Where(p => !string.IsNullOrWhiteSpace(p.IssuerId))
-            .Select(p => p.IssuerId)
-            .Distinct(StringComparer.Ordinal)
-            .Count();
-
-        List<WalletGroup> byAssetType = Groups(sortedPositions, p => KeyOrUnknown(p.AssetType), p => null, rwaValue);
-        List<WalletGroup> byIssuer = Groups(sortedPositions, p => KeyOrUnknown(p.IssuerId), p => p.IssuerName, rwaValue);
+        List<WalletGroup> byAssetType = Groups(sortedPositions, p => KeyOrUnknown(p.AssetType), p => null);
+        List<WalletGroup> byIssuer = Groups(sortedPositions, p => KeyOrUnknown(p.IssuerId), p => p.IssuerName);
 
         return new WalletExposure(
-            sortedPositions, rwaCount, issuerCount, sortedPositions.Count, rwaValue, withoutValue,
-            walletTotal, rwaShare, byAssetType, byIssuer, otherTokens);
+            sortedPositions, rwaValue, withoutValue, walletTotal, rwaShare, byAssetType, byIssuer, otherTokens);
     }
 
     private static WalletRwaPosition Position(WalletRwaToken rwa, double? amount, double? walletValue)
@@ -162,12 +154,11 @@ public static class WalletExposureService
             .ToList();
 
         double? value = SumKnown(sorted.Select(o => o.ValueUsd));
-        int withoutValue = sorted.Count(o => o.ValueUsd == null);
         List<WalletOtherToken> listable = sorted
             .Where(o => o.ValueUsd != null && o.ValueUsd.Value >= SmallBalanceUsd)
             .ToList();
         List<WalletOtherToken> top = listable.Take(OtherTokensTopCount).ToList();
-        return new WalletOtherTokens(sorted.Count, value, withoutValue, sorted.Count - listable.Count, top);
+        return new WalletOtherTokens(sorted.Count, value, top);
     }
 
     private static double? WalletTotal(double? rwaValue, double? otherValue)
@@ -183,21 +174,14 @@ public static class WalletExposureService
     private static List<WalletGroup> Groups(
         List<WalletRwaPosition> positions,
         Func<WalletRwaPosition, string> keyOf,
-        Func<WalletRwaPosition, string?> nameOf,
-        double? rwaValue)
+        Func<WalletRwaPosition, string?> nameOf)
     {
         var groups = new List<WalletGroup>();
         foreach (IGrouping<string, WalletRwaPosition> group in positions.GroupBy(keyOf, StringComparer.Ordinal))
         {
             string? name = group.Select(nameOf).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
             double? value = SumKnown(group.Select(p => p.ValueUsd));
-            double? share = null;
-            if (value != null && rwaValue != null && rwaValue.Value > 0)
-            {
-                share = value.Value / rwaValue.Value;
-            }
-
-            groups.Add(new WalletGroup(group.Key, name, group.Count(), value, share));
+            groups.Add(new WalletGroup(group.Key, name, value));
         }
 
         return groups

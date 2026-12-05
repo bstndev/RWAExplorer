@@ -136,9 +136,7 @@ public class WalletReaderTests
         Assert.Contains("networks=solana", request.Query, StringComparison.Ordinal);
         Assert.Contains("per_page=100&page=1", request.Query, StringComparison.Ordinal);
 
-        Assert.Equal(3, exposure.TokenCount);
-        Assert.Equal(2, exposure.RwaCount);
-        Assert.Equal(3, exposure.IssuerCount);
+        Assert.Equal(3, exposure.Positions.Count);
 
         WalletRwaPosition paxg = exposure.Positions[0];
         Assert.Equal(PaxgMint, paxg.Mint);
@@ -223,7 +221,7 @@ public class WalletReaderTests
         WalletExposure exposure = await reader.GetExposureAsync(Wallet);
 
         Assert.Single(handler.Requests);
-        Assert.False(exposure.HoldsRwa);
+        Assert.Empty(exposure.Positions);
         Assert.Null(exposure.WalletValueUsd);
     }
 

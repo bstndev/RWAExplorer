@@ -97,11 +97,11 @@
         </section>
     </div>
 
-    <section class="section" aria-labelledby="h-positions">
-        <header class="section__head"><h2 class="section__title" id="h-positions">RWA positions</h2></header>
+    <details class="section wallet-others" id="wallet-positions-box" open>
+        <summary class="section__head"><h2 class="section__title" id="h-positions">RWA positions</h2></summary>
         <div class="section__body">
             <div class="table-wrap" role="region" tabindex="0" aria-label="RWA positions (scrolls sideways)">
-                <table class="data" id="wallet-positions" data-sortable>
+                <table class="data" id="wallet-positions" data-sortable data-paginate data-page-sizes="10,25,50,100,0" data-page-default="10">
                     <caption class="sr-only">RWA positions of the wallet</caption>
                     <thead>
                         <tr>
@@ -117,29 +117,36 @@
                     <tbody></tbody>
                 </table>
             </div>
-            <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+            <div class="grid-footer">
+                <p class="list-count"><span id="wallet-positions-count" data-count-for="wallet-positions" data-noun="positions"></span></p>
+                <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+            </div>
         </div>
-    </section>
+    </details>
 
     <details class="section wallet-others" id="wallet-others" hidden>
         <summary class="section__head"><span class="section__title" id="wallet-others-summary">Other tokens</span></summary>
         <div class="section__body">
             <p class="note">Tokens of the wallet that are not known Solana RWAs, largest first.</p>
             <div class="table-wrap" role="region" tabindex="0" aria-label="Other tokens (scrolls sideways)">
-                <table class="data" id="wallet-others-table">
+                <table class="data" id="wallet-others-table" data-sortable data-paginate data-page-sizes="10,25,50,100,0" data-page-default="10">
                     <caption class="sr-only">Other tokens of the wallet</caption>
                     <thead>
                         <tr>
-                            <th scope="col">Token</th>
+                            <th scope="col" data-sort="text">Token</th>
                             <th scope="col">Mint</th>
-                            <th scope="col" class="is-num">Amount</th>
-                            <th scope="col" class="is-num">Value</th>
+                            <th scope="col" data-sort="num" class="is-num">Amount</th>
+                            <th scope="col" data-sort="num" class="is-num">Value</th>
                         </tr>
                     </thead>
                     <tbody></tbody>
                 </table>
             </div>
-            <p id="wallet-others-more" class="note" hidden></p>
+            <div class="grid-footer">
+                <p class="list-count"><span id="wallet-others-count" data-count-for="wallet-others-table" data-noun="tokens"></span></p>
+                <p id="wallet-others-more" class="list-count"></p>
+                <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+            </div>
         </div>
     </details>
 </div>

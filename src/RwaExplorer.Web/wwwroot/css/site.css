@@ -1475,6 +1475,26 @@ a.kpi__sub {
   gap: var(--space-4);
 }
 
+/* Wallet page: value per class, two columns, no definitions. */
+.class-legend--values li {
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+}
+
+.kpi__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.kpi__head a {
+  font-size: var(--text-xs);
+}
+
+.kpi--wide .classbar {
+  margin: var(--space-2) 0;
+}
+
 /* One line per class: badge, then its definition. */
 .class-legend--list {
   grid-template-columns: minmax(0, 1fr);
@@ -1980,6 +2000,7 @@ td.cell-inline {
 }
 
 .wallet-others > summary {
+  justify-content: flex-start;
   cursor: pointer;
   list-style: none;
 }
@@ -2016,6 +2037,10 @@ td.cell-inline {
   .kpis > .kpi:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
+
+  #wallet-kpis > .kpi--wide {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (min-width: 1100px) {
@@ -2027,6 +2052,15 @@ td.cell-inline {
 
   .kpis > .kpi:last-child:nth-child(odd) {
     grid-column: auto;
+  }
+
+  #wallet-kpis {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  #wallet-kpis > .kpi--wide {
+    grid-column: span 2;
   }
 
   .detail-layout {

@@ -126,6 +126,12 @@
     if (window.RwaTables) { window.RwaTables.label(table); }
   }
 
+  // Rows are rendered after table.js ran: the table goes back to its first page and shows the new rows paged.
+  function refreshRows(table) {
+    labelCells(table);
+    if (window.RwaTables) { window.RwaTables.refresh(table); }
+  }
+
   // ---------- URL ----------
 
   function urlAddress() {
@@ -287,6 +293,46 @@
     return span;
   }
 
+  // Liquidity reality check of the wallet: RWA value by liquidity class, as a bar and a two-column legend.
+  var CLASS_ORDER = ['Tradable', 'Thin', 'Illiquid', 'NoData'];
+
+  function realityCheck(positions) {
+    var totals = {};
+    var sum = 0;
+    positions.forEach(function (p) {
+      if (usable(p.valueUsd) && p.valueUsd > 0) {
+        totals[p.liquidityClass] = (totals[p.liquidityClass] || 0) + p.valueUsd;
+        sum += p.valueUsd;
+      }
+    });
+
+    var tile = el('div', 'kpi kpi--wide');
+    var head = el('div', 'kpi__head');
+    head.appendChild(el('span', 'kpi__label', 'Liquidity reality check'));
+    var more = link('/about#liquidity', 'Methodology', 'link-quiet');
+    head.appendChild(more);
+    tile.appendChild(head);
+
+    var bar = el('div', 'classbar');
+    bar.setAttribute('role', 'img');
+    var legend = el('ul', 'class-legend class-legend--values');
+    CLASS_ORDER.forEach(function (name) {
+      var value = totals[name] || 0;
+      if (value > 0 && sum > 0) {
+        var seg = el('span', 'classbar__seg classbar__seg--' + (classes[name] ? classes[name].cssClass : 'nodata'));
+        seg.style.width = (100 * value / sum) + '%';
+        bar.appendChild(seg);
+      }
+      var item = el('li');
+      item.appendChild(badge(name));
+      item.appendChild(el('span', 'num', usd(value)));
+      legend.appendChild(item);
+    });
+    tile.appendChild(bar);
+    tile.appendChild(legend);
+    return tile;
+  }
+
   function donut(containerId, labels, values, colors) {
     var box = byId(containerId);
     box.textContent = '';
@@ -324,17 +370,6 @@
   function renderKpis(data) {
     var box = byId('wallet-kpis');
     box.textContent = '';
-    var others = data.otherTokens || { count: 0 };
-
-    // Tokens of the wallet: every RWA token, plus the other tokens worth at least $1 (dust and spam left out).
-    var walletTokens = data.tokenCount + (others.count || 0) - (others.smallCount || 0);
-    var heldHint = 'of ' + plural(walletTokens, 'token') + ' worth $1+';
-    if (data.tokenCount !== data.rwaCount) {
-      heldHint = 'as ' + plural(data.tokenCount, 'token') + ', ' + heldHint;
-    }
-    box.appendChild(kpi('RWAs held', count(data.rwaCount), heldHint));
-    box.appendChild(kpi('Issuers', count(data.issuerCount), null));
-
     var valueHint = null;
     if (data.positionsWithoutValue > 0) {
       valueHint = plural(data.positionsWithoutValue, 'position') + ' without a known value, left out';
@@ -346,12 +381,19 @@
       shareHint = 'of ' + usd(data.walletValueUsd) + ' in known token values';
     }
     box.appendChild(kpi('Wallet share in RWAs', ratio(data.rwaShare), shareHint));
+    box.appendChild(realityCheck(data.positions || []));
   }
 
-  function renderPositions(positions) {
-    var table = byId('wallet-positions');
+  // Rows arrive largest value first: the Value column shows it as the active sort.
+  function markValueSorted(table) {
     var headers = table.tHead.rows[0].cells;
     for (var h = 0; h < headers.length; h++) { headers[h].removeAttribute('aria-sort'); }
+    headers[table.id === 'wallet-positions' ? 4 : 3].setAttribute('aria-sort', 'descending');
+  }
+
+  function renderPositions(positions, rwaValue) {
+    var table = byId('wallet-positions');
+    markValueSorted(table);
     var tbody = table.tBodies[0];
     tbody.textContent = '';
 
@@ -398,7 +440,18 @@
 
       tbody.appendChild(row);
     });
-    labelCells(table);
+    setCount('wallet-positions-count', positions.length, 'position');
+    var rwaTitle = 'RWA positions (' + count(positions.length) + ')';
+    if (usable(rwaValue)) { rwaTitle += ' · ' + usd(rwaValue); }
+    byId('h-positions').textContent = rwaTitle;
+    refreshRows(table);
+  }
+
+  // The footer count is the full text; table.js shows "1–10 of N" over it when the table is paged.
+  function setCount(id, n, noun) {
+    var node = byId(id);
+    node.textContent = count(n) + ' ' + noun + (n === 1 ? '' : 's');
+    node.removeAttribute('data-original');
   }
 
   function renderOthers(others) {
@@ -413,31 +466,27 @@
     var summary = 'Other tokens (' + count(others.count) + ')';
     if (usable(others.valueUsd)) { summary += ' · ' + usd(others.valueUsd); }
     byId('wallet-others-summary').textContent = summary;
+    markValueSorted(byId('wallet-others-table'));
 
     var tbody = byId('wallet-others-table').tBodies[0];
     tbody.textContent = '';
     (others.top || []).forEach(function (t) {
       var row = el('tr');
-      cell(row, twoLines(el('span', null, t.symbol ? t.symbol.toUpperCase() : '?'), t.name));
+      cell(row, twoLines(el('span', null, t.symbol ? t.symbol.toUpperCase() : '?'), t.name), null, t.symbol || '');
       var mint = el('code', 'addr', shortAddress(t.mint));
       mint.title = t.mint;
       cell(row, mint);
-      cell(row, amount(t.amount), 'is-num');
-      cell(row, usd(t.valueUsd), 'is-num');
+      cell(row, amount(t.amount), 'is-num', rawNumber(t.amount));
+      cell(row, usd(t.valueUsd), 'is-num', rawNumber(t.valueUsd));
       tbody.appendChild(row);
     });
-    labelCells(byId('wallet-others-table'));
+    setCount('wallet-others-count', (others.top || []).length, 'token');
+    refreshRows(byId('wallet-others-table'));
 
-    var notes = [];
-    var listed = (others.top || []).length;
-    var small = others.smallCount || 0;
-    if (small > 0) {
-      notes.push(plural(small, 'token') + ' worth less than $1 or without a known value ' + (small === 1 ? 'is' : 'are') + ' hidden');
-    }
-    if (others.count - small > listed) { notes.push((others.count - small - listed) + ' more not listed'); }
-    var more = byId('wallet-others-more');
-    more.textContent = notes.join(' · ');
-    more.hidden = notes.length === 0;
+    var hiddenCount = Math.max(0, others.count - (others.top || []).length);
+    byId('wallet-others-more').textContent = hiddenCount > 0
+      ? plural(hiddenCount, 'token') + ' worth less than $1 or without a known value ' + (hiddenCount === 1 ? 'is' : 'are') + ' hidden'
+      : '';
   }
 
   function render(data) {
@@ -465,7 +514,7 @@
     donut('wallet-by-issuer',
       data.byIssuer.map(function (g) { return g.key === 'unknown' ? 'Unknown issuer' : (g.name || g.key); }),
       data.byIssuer.map(function (g) { return g.valueUsd; }));
-    renderPositions(positions);
+    renderPositions(positions, data.rwaValueUsd);
     renderOthers(data.otherTokens);
   }
 

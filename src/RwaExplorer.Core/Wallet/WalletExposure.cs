@@ -74,24 +74,17 @@ public sealed record WalletRwaPosition(
 /// <param name="Key">Asset type or issuer id; <see cref="WalletExposureService.UnknownKey"/> when missing.</param>
 /// <param name="Name">Display name (issuer name), when known.</param>
 /// <param name="ValueUsd">Sum of the known position values; null when none is known.</param>
-/// <param name="Share">Part of the wallet's RWA value (0 to 1); null when either value is unknown.</param>
-public sealed record WalletGroup(string Key, string? Name, int PositionCount, double? ValueUsd, double? Share);
+public sealed record WalletGroup(string Key, string? Name, double? ValueUsd);
 
 /// <summary>A held token that is not a known Solana RWA.</summary>
 public sealed record WalletOtherToken(string Mint, string? Symbol, string? Name, double? Amount, double? ValueUsd);
 
 /// <summary>Held tokens that are not known Solana RWAs, folded into one line.</summary>
 /// <param name="ValueUsd">Sum of the known values; null when none is known.</param>
-/// <param name="WithoutValueCount">Tokens whose value is unknown (left out of <paramref name="ValueUsd"/>).</param>
-/// <param name="SmallCount">
-/// Tokens not listed because their value is unknown or below <see cref="WalletExposureService.SmallBalanceUsd"/>.
-/// </param>
 /// <param name="Top">The largest ones worth at least <see cref="WalletExposureService.SmallBalanceUsd"/>, by value.</param>
 public sealed record WalletOtherTokens(
     int Count,
     double? ValueUsd,
-    int WithoutValueCount,
-    int SmallCount,
     IReadOnlyList<WalletOtherToken> Top);
 
 /// <summary>RWA exposure of one wallet. Computed on request; never stored.</summary>
@@ -102,9 +95,6 @@ public sealed record WalletOtherTokens(
 /// <param name="RwaShare">RWA value / wallet value (0 to 1); null when either is unknown or the wallet value is 0.</param>
 public sealed record WalletExposure(
     IReadOnlyList<WalletRwaPosition> Positions,
-    int RwaCount,
-    int IssuerCount,
-    int TokenCount,
     double? RwaValueUsd,
     int PositionsWithoutValue,
     double? WalletValueUsd,
@@ -115,9 +105,4 @@ public sealed record WalletExposure(
 {
     /// <summary>True when the balance list was cut after the maximum number of pages: totals may be incomplete.</summary>
     public bool BalancesTruncated { get; init; }
-
-    public bool HoldsRwa
-    {
-        get { return Positions.Count > 0; }
-    }
 }

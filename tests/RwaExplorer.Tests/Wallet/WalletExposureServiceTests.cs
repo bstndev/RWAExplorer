@@ -51,10 +51,7 @@ public class WalletExposureServiceTests
 
         WalletExposure exposure = WalletExposureService.Compute(holdings, Catalog);
 
-        Assert.True(exposure.HoldsRwa);
-        Assert.Equal(3, exposure.TokenCount);
-        Assert.Equal(2, exposure.RwaCount); // gold (two versions) + nvidia
-        Assert.Equal(3, exposure.IssuerCount);
+        Assert.Equal(3, exposure.Positions.Count);
 
         // Values come from our reference prices, not from the wallet API.
         Assert.Equal(new[] { PaxgMint, XautMint, StockMint }, exposure.Positions.Select(p => p.Mint));
@@ -72,8 +69,6 @@ public class WalletExposureServiceTests
 
         WalletGroup commodity = Assert.Single(exposure.ByAssetType, g => g.Key == "commodity");
         Assert.Equal(6_000, commodity.ValueUsd);
-        Assert.Equal(0.75, commodity.Share!.Value, 9);
-        Assert.Equal(2, commodity.PositionCount);
         Assert.Equal(new List<string> { "commodity", "stock" }, exposure.ByAssetType.Select(g => g.Key));
 
         // Ties on value (Tether 2,000 and xStocks 2,000) are broken by key.
@@ -82,14 +77,13 @@ public class WalletExposureServiceTests
     }
 
     [Fact]
-    public void Group_shares_sum_to_one()
+    public void Group_values_sum_to_the_rwa_value()
     {
         var holdings = new[] { Hold(PaxgMint, 0.3), Hold(XautMint, 1.7), Hold(StockMint, 33) };
 
         WalletExposure exposure = WalletExposureService.Compute(holdings, Catalog);
 
-        Assert.Equal(1.0, exposure.ByAssetType.Sum(g => g.Share!.Value), 9);
-        Assert.Equal(1.0, exposure.ByIssuer.Sum(g => g.Share!.Value), 9);
+        Assert.Equal(exposure.RwaValueUsd!.Value, exposure.ByAssetType.Sum(g => g.ValueUsd!.Value), 6);
         Assert.Equal(exposure.RwaValueUsd!.Value, exposure.ByIssuer.Sum(g => g.ValueUsd!.Value), 6);
         Assert.Equal(1.0, exposure.RwaShare!.Value, 9); // the wallet holds only RWAs
     }
@@ -101,11 +95,7 @@ public class WalletExposureServiceTests
 
         WalletExposure exposure = WalletExposureService.Compute(holdings, Catalog);
 
-        Assert.False(exposure.HoldsRwa);
         Assert.Empty(exposure.Positions);
-        Assert.Equal(0, exposure.RwaCount);
-        Assert.Equal(0, exposure.IssuerCount);
-        Assert.Equal(0, exposure.TokenCount);
         Assert.Equal(0, exposure.RwaValueUsd);
         Assert.Equal(200, exposure.WalletValueUsd);
         Assert.Equal(0, exposure.RwaShare);
@@ -158,12 +148,10 @@ public class WalletExposureServiceTests
         Assert.Equal(11_850, exposure.RwaValueUsd);
         Assert.Equal(1, exposure.PositionsWithoutValue);
         Assert.Null(exposure.OtherTokens.ValueUsd);
-        Assert.Equal(1, exposure.OtherTokens.WithoutValueCount);
         Assert.Equal(11_850, exposure.WalletValueUsd);
 
         WalletGroup stocks = exposure.ByAssetType.Single(g => g.Key == "stock");
         Assert.Null(stocks.ValueUsd);
-        Assert.Null(stocks.Share);
         Assert.Equal("stock", exposure.ByAssetType[1].Key); // unknown value sorts last
     }
 
@@ -229,7 +217,6 @@ public class WalletExposureServiceTests
 
         Assert.Equal(60, exposure.OtherTokens.Count);
         Assert.Equal(1_830, exposure.OtherTokens.ValueUsd);
-        Assert.Equal(0, exposure.OtherTokens.SmallCount);
         Assert.Equal(WalletExposureService.OtherTokensTopCount, exposure.OtherTokens.Top.Count);
         Assert.Equal("Other60", exposure.OtherTokens.Top[0].Mint);
     }
@@ -250,8 +237,6 @@ public class WalletExposureServiceTests
 
         Assert.Equal(5, exposure.OtherTokens.Count);
         Assert.Equal(1_501.99, exposure.OtherTokens.ValueUsd!.Value, 9);
-        Assert.Equal(1, exposure.OtherTokens.WithoutValueCount);
-        Assert.Equal(3, exposure.OtherTokens.SmallCount);
         Assert.Equal(new[] { SolMint, UsdcMint }, exposure.OtherTokens.Top.Select(o => o.Mint));
     }
 
