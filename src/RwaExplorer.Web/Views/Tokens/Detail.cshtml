@@ -34,28 +34,8 @@
     <div class="page-header__main">
         <div class="title-row">
             <h1 class="page-title">@symbol@if (!string.IsNullOrWhiteSpace(token.Name)) {<span class="page-title__sub">@token.Name</span>}</h1>
-            @if (s != null)
-            {
-                <partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(s)" />
-            }
         </div>
-        <p class="lede">
-            A Solana version of <a href="@Links.Rwa(token.RwaId)">@rwaName</a>
-            @if (token.Issuer != null)
-            {
-                <text> issued by <a href="@Links.Issuer(token.Issuer.Id)">@token.Issuer.Name</a></text>
-            }
-            @if (token.Rwa != null)
-            {
-                <text> · <a href="@Links.Tokens("type", token.Rwa.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(token.Rwa.AssetType)</a></text>
-            }
-        </p>
     </div>
-    <p class="header-mint">
-        <span class="header-mint__label">Mint</span>
-        <code class="addr">@token.Address</code>
-        <button type="button" class="copy-btn" data-copy="@token.Address" data-copied="Mint address copied" aria-label="Copy the mint address">Copy</button>
-    </p>
     @await Component.InvokeAsync("DataFreshness")
 </header>
 
@@ -79,18 +59,6 @@ else
         valueHint = "Unknown: no supply or price";
     }
 
-    string depthValue = DisplayFormat.NotAvailable;
-    string depthHint = "No depth data yet";
-    if (CatalogPresenter.TooThinForDepth(Model.Versions.Versions, Model.DepthMinLiquidityUsd))
-    {
-        depthHint = "DEX liquidity too thin";
-    }
-    if (depth != null)
-    {
-        depthValue = DisplayFormat.Usd(depth.CostToMoveUp2PctUsd) + " / " + DisplayFormat.Usd(depth.CostToMoveDown2PctUsd);
-        depthHint = "To move the price +2% / −2%";
-    }
-
     string deviationHint = "Only version of this RWA on Solana";
     if (others.Count > 0)
     {
@@ -99,11 +67,11 @@ else
 
     var tiles = new List<KpiTileModel>
     {
-        new KpiTileModel("Price", CatalogFormat.Price(s.PriceUsd), "Onchain " + CatalogFormat.Price(s.OnchainPriceUsd) + (s.PriceAnomaly ? " (far from reference)" : "") + " · 24h " + DisplayFormat.Change(s.PriceChange24hPct)),
         new KpiTileModel("Value on Solana", s.TrustedValueUsd == null ? DisplayFormat.NotAvailable : DisplayFormat.Usd(s.TrustedValueUsd), valueHint, "/about#value"),
-        new KpiTileModel("DEX liquidity", DisplayFormat.Usd(s.UsableLiquidityUsd), "24h volume " + DisplayFormat.Usd(s.Volume24hUsd) + " · liq. / value " + DisplayFormat.Ratio(s.TrustedValueUsd > 0 ? s.UsableLiquidityUsd / s.TrustedValueUsd : null)),
+        new KpiTileModel("DEX liquidity", DisplayFormat.Usd(s.UsableLiquidityUsd), "Liquidity / value " + DisplayFormat.Ratio(s.TrustedValueUsd > 0 ? s.UsableLiquidityUsd / s.TrustedValueUsd : null)),
+        new KpiTileModel("Price", CatalogFormat.Price(s.PriceUsd), "Onchain " + CatalogFormat.Price(s.OnchainPriceUsd) + (s.PriceAnomaly ? " (far from reference)" : "") + " · 24h " + DisplayFormat.Change(s.PriceChange24hPct)),
         new KpiTileModel("Price vs other versions", others.Count > 0 && me != null ? CatalogFormat.Deviation(me.DeviationVsMedian) : DisplayFormat.NotAvailable, deviationHint),
-        new KpiTileModel("±2% depth", depthValue, depthHint, "#depth"),
+        new KpiTileModel("Volume 24h", DisplayFormat.Usd(s.Volume24hUsd), "Traded on Solana DEX pools over the last 24 hours"),
     };
 
     <section class="kpis" aria-label="Key figures">
@@ -121,18 +89,45 @@ else
             <dl class="id-list">
                 <div class="id-row">
                     <dt>Mint address</dt>
-                    <dd class="id-mint">
-                        <code class="addr">@token.Address</code>
-                        <button type="button" class="copy-btn" data-copy="@token.Address" data-copied="Mint address copied" aria-label="Copy the mint address">Copy</button>
+                    <dd>
+                        <div class="mint-copy">
+                            <code class="addr" data-copy="@token.Address" data-copied="Mint address copied" title="Click to copy the mint address">@token.Address</code>
+                            <button type="button" class="copy-btn" data-copy="@token.Address" data-copied="Mint address copied" aria-label="Copy the mint address">Copy</button>
+                        </div>
                     </dd>
                 </div>
                 <div class="id-row">
                     <dt>Links</dt>
                     <dd class="link-list">
-                        <a class="ext-link" href="@Links.Solscan(token.Address)" target="_blank" rel="noopener">Solscan<span aria-hidden="true">↗</span></a>
                         <a class="ext-link" href="@Links.CoinGecko(token.CoinGeckoCoinId, token.Address)" target="_blank" rel="noopener">@(string.IsNullOrWhiteSpace(token.CoinGeckoCoinId) ? "GeckoTerminal" : "CoinGecko")<span aria-hidden="true">↗</span></a>
+                        <a class="ext-link" href="@Links.Solscan(token.Address)" target="_blank" rel="noopener">Solscan<span aria-hidden="true">↗</span></a>
                     </dd>
                 </div>
+                @if (s != null)
+                {
+                    <div class="id-row">
+                        <dt>Liquidity class</dt>
+                        <dd><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(s)" /></dd>
+                    </div>
+                }
+                <div class="id-row">
+                    <dt>RWA</dt>
+                    <dd><a href="@Links.Rwa(token.RwaId)">@rwaName</a></dd>
+                </div>
+                @if (token.Rwa != null)
+                {
+                    <div class="id-row">
+                        <dt>Asset type</dt>
+                        <dd><a href="@Links.Tokens("type", token.Rwa.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(token.Rwa.AssetType)</a></dd>
+                    </div>
+                }
+                @if (token.Issuer != null)
+                {
+                    <div class="id-row">
+                        <dt>Issuer</dt>
+                        <dd><a href="@Links.Issuer(token.Issuer.Id)">@token.Issuer.Name</a></dd>
+                    </div>
+                }
                 <div class="id-row">
                     <dt>Matrix</dt>
                     <dd><a href="@Links.MatrixRow(token.RwaId)">@rwaName in the matrix</a></dd>
@@ -141,7 +136,7 @@ else
                 {
                     <div class="id-row">
                         <dt>Snapshot</dt>
-                        <dd class="num">@DisplayFormat.DateTimeUtc(s.SnapshotAtUtc)</dd>
+                        <dd class="num">@DisplayFormat.DateTimeUtc(s.SnapshotAtUtc)<br /><span class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></span></dd>
                     </div>
                 }
             </dl>
@@ -158,15 +153,15 @@ else
             else
             {
                 <dl class="totals">
-                    <div class="total">
+                    <div class="total total--up">
                         <dt class="total__label">Buy to push +2%</dt>
                         <dd class="total__value">@DisplayFormat.Usd(depth.CostToMoveUp2PctUsd)</dd>
                     </div>
-                    <div class="total">
+                    <div class="total total--down">
                         <dt class="total__label">Sell to push −2%</dt>
                         <dd class="total__value">@DisplayFormat.Usd(depth.CostToMoveDown2PctUsd)</dd>
                     </div>
-                    <div class="total">
+                    <div class="total total--plain">
                         <dt class="total__label">Pools counted</dt>
                         <dd class="total__value">@DisplayFormat.Count(depth.CountedPoolCount) of @DisplayFormat.Count(depth.PoolCount)</dd>
                     </div>
@@ -174,10 +169,10 @@ else
                 <p class="note">Summed over the counted pools: stale and anomalous pools are listed, hatched, and left out.</p>
                 @if (depth.Pools.Count > 0)
                 {
-                    IEnumerable<TokenDepthPool> shownDepthPools = depth.Pools;
+                    IEnumerable<TokenDepthPool> shownDepthPools = depth.Pools.OrderByDescending(d => d.Volume24hUsd ?? -1).ToList();
                     if (!Model.ShowAllDepthPools)
                     {
-                        shownDepthPools = depth.Pools.Take(preview);
+                        shownDepthPools = shownDepthPools.Take(preview).ToList();
                     }
                     <partial name="_DepthPools" model="shownDepthPools" />
                 }
@@ -299,7 +294,7 @@ else
                                 <th scope="col" data-sort="num" class="is-num">Price</th>
                                 <th scope="col" data-sort="num" class="is-num">vs median</th>
                                 <th scope="col" data-sort="num" class="is-num">Value</th>
-                                <th scope="col" data-sort="num" class="is-num">Liquidity</th>
+                                <th scope="col" data-sort="num" data-sort-default class="is-num">Liquidity</th>
                                 <th scope="col" data-sort="text">Liquidity class</th>
                             </tr>
                         </thead>

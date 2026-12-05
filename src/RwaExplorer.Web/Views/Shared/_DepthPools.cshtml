@@ -1,18 +1,39 @@
 @model IEnumerable<TokenDepthPool>
 @* Per-pool ±2 % depth of one token. Stale and anomalous pools are listed, hatched, and left out of the totals. *@
 <div class="table-wrap" role="region" tabindex="0" aria-label="Depth by pool (scrolls sideways)">
-    <table class="data">
+    <table class="data" data-sortable>
         <caption class="sr-only">±2% depth by DEX pool</caption>
         <thead>
             <tr>
-                <th scope="col">DEX</th>
-                <th scope="col">Paired with</th>
-                <th scope="col" class="is-num">+2% depth</th>
-                <th scope="col" class="is-num">−2% depth</th>
-                <th scope="col" class="is-num">24h volume</th>
+                <th scope="col" data-sort="text">DEX</th>
+                <th scope="col" data-sort="text">Paired with</th>
+                <th scope="col" data-sort="num" class="is-num">+2% depth</th>
+                <th scope="col" data-sort="num" class="is-num">−2% depth</th>
+                <th scope="col" data-sort="num" data-sort-default class="is-num">24h volume</th>
                 <th scope="col">In total</th>
             </tr>
         </thead>
+        @{
+            // One scale per column, so the tinted bars of different pools compare.
+            double maxUp = 0;
+            double maxDown = 0;
+            double maxVolume = 0;
+            foreach (TokenDepthPool each in Model)
+            {
+                if (each.CostToMoveUp2PctUsd != null && each.CostToMoveUp2PctUsd.Value > maxUp)
+                {
+                    maxUp = each.CostToMoveUp2PctUsd.Value;
+                }
+                if (each.CostToMoveDown2PctUsd != null && each.CostToMoveDown2PctUsd.Value > maxDown)
+                {
+                    maxDown = each.CostToMoveDown2PctUsd.Value;
+                }
+                if (each.Volume24hUsd != null && each.Volume24hUsd.Value > maxVolume)
+                {
+                    maxVolume = each.Volume24hUsd.Value;
+                }
+            }
+        }
         <tbody>
             @foreach (TokenDepthPool pool in Model)
             {
@@ -28,12 +49,15 @@
                 string up = DisplayFormat.Usd(pool.CostToMoveUp2PctUsd);
                 string down = DisplayFormat.Usd(pool.CostToMoveDown2PctUsd);
                 string volume = DisplayFormat.Usd(pool.Volume24hUsd);
+                string upWidth = DepthBar.Width(pool.CostToMoveUp2PctUsd, maxUp);
+                string downWidth = DepthBar.Width(pool.CostToMoveDown2PctUsd, maxDown);
+                string volumeWidth = DepthBar.Width(pool.Volume24hUsd, maxVolume);
                 <tr class="@rowClass">
                     <td>@(pool.MarketName ?? pool.MarketId ?? DisplayFormat.NotAvailable)</td>
                     <td title="@pool.QuoteAddress">@CatalogFormat.QuoteAsset(pool.QuoteAddress)</td>
-                    <td class="@CellCss.Num(up)"><span class="num">@up</span></td>
-                    <td class="@CellCss.Num(down)"><span class="num">@down</span></td>
-                    <td class="@CellCss.Num(volume)"><span class="num">@volume</span></td>
+                    <td class="@CellCss.Num(up)" data-value="@DisplayFormat.Raw(pool.CostToMoveUp2PctUsd)"><span class="bar-cell"><span class="bar bar--up" aria-hidden="true" style="--w:@upWidth%"></span><span class="num">@up</span></span></td>
+                    <td class="@CellCss.Num(down)" data-value="@DisplayFormat.Raw(pool.CostToMoveDown2PctUsd)"><span class="bar-cell"><span class="bar bar--down" aria-hidden="true" style="--w:@downWidth%"></span><span class="num">@down</span></span></td>
+                    <td class="@CellCss.Num(volume)" data-value="@DisplayFormat.Raw(pool.Volume24hUsd)"><span class="bar-cell"><span class="bar bar--volume" aria-hidden="true" style="--w:@volumeWidth%"></span><span class="num">@volume</span></span></td>
                     <td>
                         @if (pool.IsStale)
                         {

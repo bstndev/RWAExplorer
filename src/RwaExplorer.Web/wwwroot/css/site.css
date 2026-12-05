@@ -578,6 +578,11 @@ a.kpi__sub {
   background: var(--color-total-bg);
 }
 
+/* Depth totals: soft tint like the bars of the pool table; the pool count stays on white. */
+.total--up { background: var(--color-positive-bg); }
+.total--down { background: var(--color-negative-bg); }
+.total--plain { background: var(--color-surface); }
+
 .total__label {
   font-size: var(--text-2xs);
   font-weight: var(--weight-bold);
@@ -775,6 +780,52 @@ a.kpi__sub {
   color: var(--color-negative);
   border-color: var(--color-negative);
 }
+
+/* Mint address with its copy button (token page, Identity): the address and the button both copy on click. */
+.mint-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.mint-copy .addr {
+  cursor: copy;
+}
+
+.mint-copy .addr:hover {
+  color: var(--color-accent);
+}
+
+/* Depth bars: a soft tint behind the figure, as long as its share of the column maximum. */
+.bar-cell {
+  position: relative;
+  display: block;
+  min-width: 110px;
+  padding: 2px var(--space-2);
+  text-align: right;
+}
+
+.bar-cell .num {
+  position: relative;
+  z-index: 1;
+}
+
+.bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--w);
+  border-radius: var(--radius-sm);
+  z-index: 0;
+}
+
+.bar--up { background: var(--color-positive-bg); }
+.bar--down { background: var(--color-negative-bg); }
+.bar--volume { background: var(--color-accent-soft); }
+
+.is-excluded .bar { display: none; }
 
 /* External link as a small pill (Solscan, CoinGecko). */
 .ext-link {
@@ -2064,18 +2115,18 @@ td.cell-inline {
   }
 
   .detail-layout {
-    grid-template-columns: minmax(0, 1fr) var(--layout-side);
+    grid-template-columns: var(--layout-side) minmax(0, 1fr);
   }
 
   .detail-layout__side {
-    grid-column: 2;
+    grid-column: 1;
     grid-row: 1 / span 4;
     position: sticky;
     top: calc(var(--topbar-height) + var(--space-4));
   }
 
   .detail-layout__main {
-    grid-column: 1;
+    grid-column: 2;
   }
 }
 
