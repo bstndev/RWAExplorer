@@ -25,8 +25,13 @@
       var age = Date.now() - at;
       if (age > STALE_AFTER_MS) {
         node.textContent = 'Data as of ' + node.getAttribute('title');
-        node.classList.add('freshness-stale');
         node.removeAttribute('data-relative');
+        var box = node.closest('.freshness');
+        if (box) {
+          box.classList.add('freshness--stale');
+          var dot = box.querySelector('.dot');
+          if (dot) { dot.className = 'dot dot--stale'; }
+        }
       } else {
         node.textContent = 'Updated ' + relative(age);
       }
@@ -35,7 +40,8 @@
 
   setInterval(refreshFreshness, 60000);
 
-  // Click-to-copy: <button data-copy-text="...">. The button shows "Copied" for a moment.
+  // Click-to-copy: <button data-copy="text" data-copied="Mint address copied">. The button turns green
+  // (data-state="done") or red ("error") for a moment, and the toast announces the result to screen readers.
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
       return navigator.clipboard.writeText(text);
@@ -55,12 +61,28 @@
     });
   }
 
+  var toastTimer = null;
+  function toast(message) {
+    var box = document.getElementById('toast');
+    if (!box) { return; }
+    box.textContent = message;
+    box.classList.add('is-visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { box.classList.remove('is-visible'); }, 2000);
+  }
+
   document.addEventListener('click', function (e) {
-    var node = e.target.closest ? e.target.closest('[data-copy-text]') : null;
+    var node = e.target.closest ? e.target.closest('[data-copy]') : null;
     if (!node) { return; }
-    copyText(node.getAttribute('data-copy-text')).then(function () {
-      node.classList.add('is-copied');
-      setTimeout(function () { node.classList.remove('is-copied'); }, 1500);
-    }, function () {});
+    function done(state, message) {
+      node.setAttribute('data-state', state);
+      toast(message);
+      setTimeout(function () { node.removeAttribute('data-state'); }, 1800);
+    }
+    copyText(node.getAttribute('data-copy')).then(function () {
+      done('done', node.getAttribute('data-copied') || 'Copied');
+    }, function () {
+      done('error', 'Copy failed');
+    });
   });
 })();

@@ -1,4 +1,4 @@
-﻿@model HomeIndexModel
+@model HomeIndexModel
 @{
     ViewData["Title"] = "Solana RWA market";
     MarketAggregate totals = Model.Summary.Totals;
@@ -27,10 +27,13 @@
     }
 }
 
-<section class="page-head">
-    <h1>Solana RWA market</h1>
-    <p class="lead">What tokenized real-world assets on Solana are worth, and how much of it you can actually trade.</p>
-</section>
+<header class="page-header">
+    <div class="page-header__main">
+        <h1 class="page-title">Solana RWA market</h1>
+        <p class="lede">What tokenized real-world assets on Solana are worth, and how much of it you can actually trade.</p>
+    </div>
+    @await Component.InvokeAsync("DataFreshness")
+</header>
 
 @if (!Model.HasData)
 {
@@ -45,238 +48,254 @@ else
         }
     </section>
 
-    <div class="@(Model.Pulse != null ? "grid-2 pulse-band" : "pulse-band")">
-        <section class="card" aria-labelledby="this-week">
-            <h2 id="this-week">This week on Solana</h2>
-            @if (Model.Pulse == null)
-            {
-                <p class="muted">Not enough history yet: the daily read starts once a full day of market data is stored.</p>
-            }
-            else
-            {
-                <p class="dash-caption">@Model.PulseCaption</p>
-                @if (Model.Pulse.Insights.Count == 0)
+    <div class="cols">
+        <section class="section" aria-labelledby="this-week">
+            <header class="section__head"><h2 class="section__title" id="this-week">This week on Solana</h2></header>
+            <div class="section__body">
+                @if (Model.Pulse == null)
                 {
-                    <p class="muted">A quiet week: no rule reached its threshold.</p>
+                    <p class="note">Not enough history yet: the daily read starts once a full day of market data is stored.</p>
                 }
                 else
                 {
-                    <ul class="pulse-list">
-                        @foreach (Insight insight in Model.Pulse.Insights)
+                    <p class="note">@Model.PulseCaption</p>
+                    @if (Model.Pulse.Insights.Count == 0)
+                    {
+                        <p class="muted">A quiet week: no rule reached its threshold.</p>
+                    }
+                    else
+                    {
+                        <ul class="pulse-list">
+                            @foreach (Insight insight in Model.Pulse.Insights)
+                            {
+                                <li>@insight.Headline</li>
+                            }
+                        </ul>
+                    }
+                }
+
+                @if (Model.MarketFacts.Count > 0)
+                {
+                    <h3 class="section__subtitle">Key facts</h3>
+                    <ul class="pulse-facts">
+                        @foreach (MatrixInsight fact in Model.MarketFacts)
                         {
-                            <li>@insight.Headline</li>
+                            <li><a href="@fact.Href">@fact.Text</a></li>
                         }
                     </ul>
                 }
-            }
-
-            @if (Model.MarketFacts.Count > 0)
-            {
-                <h3 class="dash-subhead">Key facts</h3>
-                <ul class="pulse-facts">
-                    @foreach (MatrixInsight fact in Model.MarketFacts)
-                    {
-                        <li><a href="@fact.Href">@fact.Text</a></li>
-                    }
-                </ul>
-            }
+            </div>
         </section>
 
         @if (Model.Pulse != null)
         {
             PulseDay pulse = Model.Pulse;
             string shareUrl = origin + PulseLinks.SharePath(pulse.Day);
-            <section class="card pulse-share" aria-label="Share card">
-                <img class="pulse-card" src="@PulseLinks.ImagePath(pulse.Day)" width="@OgCardRenderer.Width" height="@OgCardRenderer.Height"
-                     alt="@(pulse.Title): @DisplayFormat.Usd(pulse.ValueUsd) tokenized on Solana" loading="lazy" />
-                <div class="pulse-actions">
-                    <a class="btn" href="@PulseLinks.XIntentUrl(PulseLinks.ShareText(pulse), shareUrl)" target="_blank" rel="noopener">Share on X</a>
-                    <a class="btn btn-ghost" href="@PulseLinks.ImagePath(pulse.Day)" download="@PulseLinks.ImageFileName(pulse.Day)">Download PNG</a>
-                    <button class="btn btn-ghost" type="button" data-copy="@shareUrl">Copy link</button>
+            <section class="section" aria-label="Share card">
+                <div class="section__body">
+                    <img class="pulse-card" src="@PulseLinks.ImagePath(pulse.Day)" width="@OgCardRenderer.Width" height="@OgCardRenderer.Height"
+                         alt="@(pulse.Title): @DisplayFormat.Usd(pulse.ValueUsd) tokenized on Solana" loading="lazy" />
+                    <div class="actions">
+                        <a class="btn btn--primary" href="@PulseLinks.XIntentUrl(PulseLinks.ShareText(pulse), shareUrl)" target="_blank" rel="noopener">Share on X</a>
+                        <a class="btn" href="@PulseLinks.ImagePath(pulse.Day)" download="@PulseLinks.ImageFileName(pulse.Day)">Download PNG</a>
+                        <button class="copy-btn" type="button" data-copy="@shareUrl" data-copied="Link copied">Copy link</button>
+                    </div>
+                    <p class="note">The link opens this dashboard; X, Telegram and Discord show the card above as its preview.</p>
                 </div>
-                <p class="dash-caption">The link opens this dashboard; X, Telegram and Discord show the card above as its preview.</p>
             </section>
         }
     </div>
 
-    <div class="grid-2">
-        <section class="card">
-            <h2>Value by asset type</h2>
-            <div class="chart chart-donut">
-                <canvas id="value-by-type" aria-label="Verified value by asset type"></canvas>
+    <div class="cols">
+        <section class="section" aria-labelledby="h-value-type">
+            <header class="section__head"><h2 class="section__title" id="h-value-type">Value by asset type</h2></header>
+            <div class="section__body">
+                <div class="chart chart--donut">
+                    <canvas id="value-by-type" aria-label="Verified value by asset type"></canvas>
+                </div>
+                <p class="summary">
+                    <a href="/matrix?multi=true">@Model.MultiIssuerSentence</a>
+                    <span class="muted">Compare the versions in the RWA × issuer matrix.</span>
+                </p>
+                <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
             </div>
-            <p class="dash-callout">
-                <a href="/matrix?multi=true">@Model.MultiIssuerSentence</a>
-                <span class="muted">Compare the versions in the RWA × issuer matrix.</span>
-            </p>
-            <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
         </section>
 
-        <section class="card">
-            <div class="card-head">
-                <h2>By asset type</h2>
-                <input class="input" type="search" placeholder="Filter…" data-filter-for="by-asset-type" aria-label="Filter asset types" />
-            </div>
-            <div class="table-wrap">
-                <table class="table" id="by-asset-type" data-sortable>
-                    <thead>
-                        <tr>
-                            <th data-sort="text">Type</th>
-                            <th data-sort="num" class="num">Tokens</th>
-                            <th data-sort="num" class="num">RWAs</th>
-                            <th data-sort="num" class="num">Value</th>
-                            <th data-sort="num" class="num">Liquidity</th>
-                            <th data-sort="num" class="num">Liq. / value</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (MarketAggregate a in Model.Summary.ByAssetType)
-                        {
+        <section class="section" aria-labelledby="h-by-type">
+            <header class="section__head">
+                <h2 class="section__title" id="h-by-type">By asset type</h2>
+                <div class="section__tools">
+                    <input class="input" type="search" placeholder="Filter…" data-filter-for="by-asset-type" aria-label="Filter asset types" />
+                </div>
+            </header>
+            <div class="section__body">
+                <div class="table-wrap" role="region" tabindex="0" aria-label="By asset type (scrolls sideways)">
+                    <table class="data" id="by-asset-type" data-sortable>
+                        <caption class="sr-only">Solana RWA market by asset type</caption>
+                        <thead>
                             <tr>
-                                <td>@DisplayFormat.AssetType(a.Key)</td>
-                                <td class="num" data-value="@a.TokenCount">@DisplayFormat.Count(a.TokenCount)</td>
-                                <td class="num" data-value="@a.RwaCount">@DisplayFormat.Count(a.RwaCount)</td>
-                                <td class="num" data-value="@DisplayFormat.Raw(a.ValueUsd)">@DisplayFormat.Usd(a.ValueUsd)</td>
-                                <td class="num" data-value="@DisplayFormat.Raw(a.LiquidityUsd)">@DisplayFormat.Usd(a.LiquidityUsd)</td>
-                                <td class="num" data-value="@DisplayFormat.Raw(a.LiquidityRatio)">@DisplayFormat.Ratio(a.LiquidityRatio)</td>
+                                <th scope="col" data-sort="text">Type</th>
+                                <th scope="col" data-sort="num" class="is-num">Tokens</th>
+                                <th scope="col" data-sort="num" class="is-num">RWAs</th>
+                                <th scope="col" data-sort="num" class="is-num">Value</th>
+                                <th scope="col" data-sort="num" class="is-num">Liquidity</th>
+                                <th scope="col" data-sort="num" class="is-num">Liq. / value</th>
                             </tr>
-                        }
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            @foreach (MarketAggregate a in Model.Summary.ByAssetType)
+                            {
+                                double? value = CatalogFormat.VerifiedValue(a);
+                                double? liquidity = CatalogFormat.KnownLiquidity(a);
+                                string valueText = DisplayFormat.Usd(value);
+                                string liquidityText = DisplayFormat.Usd(liquidity);
+                                string ratio = DisplayFormat.Ratio(a.LiquidityRatio);
+                                <tr>
+                                    <td>@DisplayFormat.AssetType(a.Key)</td>
+                                    <td class="is-num" data-value="@a.TokenCount">@DisplayFormat.Count(a.TokenCount)</td>
+                                    <td class="is-num" data-value="@a.RwaCount">@DisplayFormat.Count(a.RwaCount)</td>
+                                    <td class="@CellCss.Num(valueText)" data-value="@DisplayFormat.Raw(value)">@valueText</td>
+                                    <td class="@CellCss.Num(liquidityText)" data-value="@DisplayFormat.Raw(liquidity)">@liquidityText</td>
+                                    <td class="@CellCss.Num(ratio)" data-value="@DisplayFormat.Raw(a.LiquidityRatio)">@ratio</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </section>
     </div>
 
-    <section class="card">
-        <h2>Liquidity reality check</h2>
-        <p class="muted">How many Solana RWA tokens could absorb a trade, by liquidity class.</p>
-        @{
-            var classes = new[]
-            {
-                (Class: LiquidityClass.Tradable, Count: totals.TradableCount),
-                (Class: LiquidityClass.Thin, Count: totals.ThinCount),
-                (Class: LiquidityClass.Illiquid, Count: totals.IlliquidCount),
-                (Class: LiquidityClass.NoData, Count: totals.NoLiquidityDataCount),
-            };
-        }
-        <div class="stackbar" role="img" aria-label="Tokens by liquidity class">
-            @foreach (var c in classes)
-            {
-                if (c.Count > 0)
+    <section class="section" aria-labelledby="h-reality">
+        <header class="section__head"><h2 class="section__title" id="h-reality">Liquidity reality check</h2></header>
+        <div class="section__body">
+            <p class="summary">How many Solana RWA tokens could absorb a trade, by liquidity class.</p>
+            @{
+                var classes = new[]
                 {
-                    double share = 100.0 * c.Count / totals.TokenCount;
-                    <span class="stackbar-seg seg-@LiquidityText.CssClass(c.Class)"
-                          style="width: @share.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)%"
-                          title="@LiquidityText.Label(c.Class): @DisplayFormat.Count(c.Count)"></span>
+                    (Class: LiquidityClass.Tradable, Count: totals.TradableCount),
+                    (Class: LiquidityClass.Thin, Count: totals.ThinCount),
+                    (Class: LiquidityClass.Illiquid, Count: totals.IlliquidCount),
+                    (Class: LiquidityClass.NoData, Count: totals.NoLiquidityDataCount),
+                };
+            }
+            <partial name="_ClassBar" model="totals" />
+            <ul class="class-legend">
+                @foreach (var c in classes)
+                {
+                    <li>
+                        <partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(c.Class))" />
+                        <span class="num">@DisplayFormat.Count(c.Count)</span>
+                        <span class="class-legend__text">@LiquidityText.Definition(c.Class)</span>
+                    </li>
                 }
+            </ul>
+
+            <h3 class="section__subtitle">High value, low liquidity</h3>
+            <p class="note">@Model.LowLiquidityRule</p>
+            @if (Model.LowLiquidity.MatchCount == 0)
+            {
+                <partial name="_EmptyState" model="@(new EmptyStateModel("No token worth that much is short of liquidity right now."))" />
+            }
+            else
+            {
+                <div class="table-wrap" role="region" tabindex="0" aria-label="High value, low liquidity (scrolls sideways)">
+                    <table class="data" id="high-value-low-liquidity">
+                        <caption class="sr-only">High value tokens with low DEX liquidity</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Token</th>
+                                <th scope="col" class="is-num">Value</th>
+                                <th scope="col" class="is-num">Liquidity</th>
+                                <th scope="col" class="is-num">Liq. / value</th>
+                                <th scope="col">Class</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (TokenStateRow t in Model.LowLiquidity.Top)
+                            {
+                                string value = DisplayFormat.Usd(t.TrustedValueUsd);
+                                string liquidity = DisplayFormat.Usd(t.UsableLiquidityUsd);
+                                string ratio = DisplayFormat.Ratio(HomeIndexModel.LiquidityRatio(t));
+                                <tr>
+                                    <td>
+                                        <a class="cell-link" href="@HomeIndexModel.TokenHref(t)">@t.Label</a>
+                                        <span class="cell-sub">@t.RwaName</span>
+                                    </td>
+                                    <td class="@CellCss.Num(value)">@value</td>
+                                    <td class="@CellCss.Num(liquidity)">@liquidity</td>
+                                    <td class="@CellCss.Num(ratio)">@ratio</td>
+                                    <td><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(t)" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="note">@Model.LowLiquidityTotal <a href="/tokens">All tokens</a></p>
             }
         </div>
-        <ul class="legend">
-            @foreach (var c in classes)
-            {
-                <li>
-                    <partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(c.Class))" />
-                    <span class="num">@DisplayFormat.Count(c.Count)</span>
-                    <span class="muted">@LiquidityText.Definition(c.Class)</span>
-                </li>
-            }
-        </ul>
-
-        <h3 class="dash-subhead">High value, low liquidity</h3>
-        <p class="dash-caption">@Model.LowLiquidityRule</p>
-        @if (Model.LowLiquidity.MatchCount == 0)
-        {
-            <partial name="_EmptyState" model="@(new EmptyStateModel("No token worth that much is short of liquidity right now."))" />
-        }
-        else
-        {
-            <div class="table-wrap">
-                <table class="table" id="high-value-low-liquidity">
-                    <thead>
-                        <tr>
-                            <th>Token</th>
-                            <th class="num">Value</th>
-                            <th class="num">Liquidity</th>
-                            <th class="num">Liq. / value</th>
-                            <th>Class</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (TokenStateRow t in Model.LowLiquidity.Top)
-                        {
-                            <tr>
-                                <td>
-                                    <a href="@HomeIndexModel.TokenHref(t)">@t.Label</a>
-                                    <span class="dash-sub">@t.RwaName</span>
-                                </td>
-                                <td class="num">@DisplayFormat.Usd(t.TrustedValueUsd)</td>
-                                <td class="num">@DisplayFormat.Usd(t.UsableLiquidityUsd)</td>
-                                <td class="num">@DisplayFormat.Ratio(HomeIndexModel.LiquidityRatio(t))</td>
-                                <td><partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(t.LiquidityClass))" /></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-            <p class="dash-caption">@Model.LowLiquidityTotal <a href="/tokens">All tokens</a></p>
-        }
     </section>
 
-    <section class="card">
-        <h2>Top movers, 24 h</h2>
-        <p class="dash-caption">@Model.MoversRule</p>
-        @if (!Model.HasMovers)
-        {
-            <partial name="_EmptyState" model="@(new EmptyStateModel("No reliable 24 h price change in the latest data yet."))" />
-        }
-        else
-        {
-            <div class="dash-movers">
-                @{
-                    var sides = new[]
+    <section class="section" aria-labelledby="h-movers">
+        <header class="section__head"><h2 class="section__title" id="h-movers">Top movers, 24 h</h2></header>
+        <div class="section__body">
+            <p class="note">@Model.MoversRule</p>
+            @if (!Model.HasMovers)
+            {
+                <partial name="_EmptyState" model="@(new EmptyStateModel("No reliable 24 h price change in the latest data yet."))" />
+            }
+            else
+            {
+                <div class="cols cols--inner">
+                    @{
+                        var sides = new[]
+                        {
+                            (Title: "Gainers", Id: "top-gainers", Rows: Model.Movers.Gainers, Empty: "No token rose in the last 24 h."),
+                            (Title: "Losers", Id: "top-losers", Rows: Model.Movers.Losers, Empty: "No token fell in the last 24 h."),
+                        };
+                    }
+                    @foreach (var side in sides)
                     {
-                        (Title: "Gainers", Id: "top-gainers", Rows: Model.Movers.Gainers, Empty: "No token rose in the last 24 h."),
-                        (Title: "Losers", Id: "top-losers", Rows: Model.Movers.Losers, Empty: "No token fell in the last 24 h."),
-                    };
-                }
-                @foreach (var side in sides)
-                {
-                    <div>
-                        <h3 class="dash-subhead">@side.Title</h3>
-                        @if (side.Rows.Count == 0)
-                        {
-                            <p class="muted">@side.Empty</p>
-                        }
-                        else
-                        {
-                            <table class="table" id="@side.Id">
-                                <thead>
-                                    <tr>
-                                        <th>Token</th>
-                                        <th class="num">Price</th>
-                                        <th class="num">24 h</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (TokenStateRow t in side.Rows)
-                                    {
-                                        string delta = t.PriceChange24hPct > 0 ? "delta-up" : "delta-down";
-                                        <tr>
-                                            <td>
-                                                <a href="@HomeIndexModel.TokenHref(t)">@t.Label</a>
-                                                <span class="dash-sub">@t.RwaName</span>
-                                            </td>
-                                            <td class="num">@DisplayFormat.Usd(t.PriceUsd)</td>
-                                            <td class="num @delta">@DisplayFormat.Change(t.PriceChange24hPct)</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        }
-                    </div>
-                }
-            </div>
-        }
+                        <div>
+                            <h3 class="section__subtitle">@side.Title</h3>
+                            @if (side.Rows.Count == 0)
+                            {
+                                <p class="muted">@side.Empty</p>
+                            }
+                            else
+                            {
+                                <div class="table-wrap">
+                                    <table class="data data--keep" id="@side.Id">
+                                        <caption class="sr-only">Top 24 h @side.Title.ToLowerInvariant()</caption>
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Token</th>
+                                                <th scope="col" class="is-num">Price</th>
+                                                <th scope="col" class="is-num">24 h</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (TokenStateRow t in side.Rows)
+                                            {
+                                                string change = DisplayFormat.Change(t.PriceChange24hPct);
+                                                <tr>
+                                                    <td>
+                                                        <a class="cell-link" href="@HomeIndexModel.TokenHref(t)">@t.Label</a>
+                                                        <span class="cell-sub">@t.RwaName</span>
+                                                    </td>
+                                                    <td class="is-num">@CatalogFormat.Price(t.PriceUsd)</td>
+                                                    <td class="@CellCss.Num(change, CatalogFormat.DeltaClass(t.PriceChange24hPct))">@change</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
     </section>
 
     <script type="application/json" id="value-by-type-data">@Json.Serialize(new
@@ -296,22 +315,6 @@ else
             if (data) {
                 var d = JSON.parse(data.textContent);
                 RwaCharts.donut(document.getElementById('value-by-type'), d.labels, d.values);
-            }
-
-            // "Copy link" of the daily card: the button shows the result for a moment.
-            var copy = document.querySelector('[data-copy]');
-            if (copy && navigator.clipboard) {
-                var label = copy.textContent;
-                copy.addEventListener('click', function () {
-                    navigator.clipboard.writeText(copy.getAttribute('data-copy')).then(function () {
-                        copy.textContent = 'Link copied';
-                    }, function () {
-                        copy.textContent = 'Copy failed';
-                    });
-                    setTimeout(function () { copy.textContent = label; }, 1800);
-                });
-            } else if (copy) {
-                copy.hidden = true;
             }
         })();
     </script>

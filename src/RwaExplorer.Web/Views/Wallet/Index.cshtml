@@ -8,127 +8,139 @@
     <meta name="referrer" content="same-origin" />
 }
 
-<section class="page-head">
-    <h1>Wallet RWA exposure</h1>
-    <p class="lead">Which tokenized real-world assets a Solana wallet holds, what they are worth, and how easily they could be sold on Solana DEXs.</p>
-</section>
-
-<section class="card wallet-lookup" aria-label="Choose a wallet">
-    <form id="wallet-form" class="wallet-pane wallet-form" novalidate>
-        <label for="wallet-address" class="wallet-label">Solana address</label>
-        <div class="wallet-row">
-            <input id="wallet-address" class="input wallet-input" type="text" name="address" inputmode="text"
-                   autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"
-                   placeholder="Paste a Solana address" aria-describedby="wallet-address-error" />
-            <button class="btn" type="submit">Analyze</button>
-        </div>
-        <p id="wallet-address-error" class="wallet-field-error" hidden></p>
-        @if (Model.HasSamples)
-        {
-            <p class="wallet-samples">
-                <button class="btn btn-ghost" type="button" id="wallet-sample">Try with a sample wallet</button>
-            </p>
-        }
-    </form>
-
-    <div class="wallet-pane wallet-pane-connect">
-        <span class="wallet-label">Connect wallet</span>
-        <div class="wallet-connect" id="wallet-connect" hidden>
-            <div id="wallet-providers" class="wallet-providers"></div>
-            <p id="wallet-providers-none" class="muted wallet-small" hidden>
-                No Solana wallet extension detected in this browser (Phantom, Solflare, Backpack…).
-            </p>
-        </div>
-
-        <div id="wallet-connected" class="wallet-connected" hidden>
-            <img id="wallet-connected-icon" class="wallet-icon" alt="" width="20" height="20" hidden />
-            <span>Connected with <strong id="wallet-connected-name"></strong>: <code id="wallet-connected-address"></code></span>
-            <button class="btn btn-ghost" type="button" id="wallet-disconnect">Disconnect</button>
-        </div>
-
-        <p class="muted wallet-small"
-           title="Only the public address is read. Nothing is ever signed or stored, and a connected wallet's address is never put in the page URL.">
-            Read-only: only the public address is shared.
-        </p>
+<header class="page-header">
+    <div class="page-header__main">
+        <h1 class="page-title">Wallet RWA exposure</h1>
+        <p class="lede">Which tokenized real-world assets a Solana wallet holds, what they are worth, and how easily they could be sold on Solana DEXs.</p>
     </div>
-    <noscript><p class="wallet-field-error">This page needs JavaScript to look up a wallet.</p></noscript>
+    @await Component.InvokeAsync("DataFreshness")
+</header>
+
+<section class="section" aria-labelledby="h-choose">
+    <header class="section__head"><h2 class="section__title" id="h-choose">Choose a wallet</h2></header>
+    <div class="section__body wallet-lookup">
+        <form id="wallet-form" class="wallet-pane" novalidate>
+            <label for="wallet-address" class="field__label">Solana address</label>
+            <div class="wallet-row">
+                <input id="wallet-address" class="input input--mono" type="text" name="address" inputmode="text"
+                       autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"
+                       placeholder="Paste a Solana address" aria-describedby="wallet-address-error" />
+                <button class="btn btn--primary" type="submit">Analyze</button>
+            </div>
+            <p id="wallet-address-error" class="field__error" hidden></p>
+            @if (Model.HasSamples)
+            {
+                <p>
+                    <button class="btn" type="button" id="wallet-sample">Try with a sample wallet</button>
+                </p>
+            }
+        </form>
+
+        <div class="wallet-pane wallet-pane--connect">
+            <span class="field__label">Connect wallet</span>
+            <div class="actions" id="wallet-connect" hidden>
+                <div id="wallet-providers" class="actions"></div>
+                <p id="wallet-providers-none" class="note" hidden>
+                    No Solana wallet extension detected in this browser (Phantom, Solflare, Backpack…).
+                </p>
+            </div>
+
+            <div id="wallet-connected" class="actions" hidden>
+                <img id="wallet-connected-icon" class="wallet-icon" alt="" width="20" height="20" hidden />
+                <span>Connected with <strong id="wallet-connected-name"></strong>: <code id="wallet-connected-address" class="addr"></code></span>
+                <button class="btn" type="button" id="wallet-disconnect">Disconnect</button>
+            </div>
+
+            <p class="note"
+               title="Only the public address is read. Nothing is ever signed or stored, and a connected wallet's address is never put in the page URL.">
+                Read-only: only the public address is shared.
+            </p>
+        </div>
+        <noscript><p class="field__error">This page needs JavaScript to look up a wallet.</p></noscript>
+    </div>
 </section>
 
-<div id="wallet-status" class="wallet-status" role="status" aria-live="polite"></div>
+<div id="wallet-status" role="status" aria-live="polite"></div>
 
 <div id="wallet-empty" hidden>
-    <div class="empty">
-        <p id="wallet-empty-text">This wallet holds no known Solana RWA token.</p>
-        <p>Explore what exists instead:</p>
-        <p class="wallet-suggestions">
-            <a class="btn btn-ghost" href="/rwas">Browse RWAs</a>
-            <a class="btn btn-ghost" href="/matrix">RWA × issuer matrix</a>
-            <a class="btn btn-ghost" href="/tokens">All Solana RWA tokens</a>
+    <div class="state-panel">
+        <p class="state-panel__text" id="wallet-empty-text">This wallet holds no known Solana RWA token.</p>
+        <p class="state-panel__text">Explore what exists instead:</p>
+        <p class="actions">
+            <a class="btn" href="/rwas">Browse RWAs</a>
+            <a class="btn" href="/matrix">RWA × issuer matrix</a>
+            <a class="btn" href="/tokens">All Solana RWA tokens</a>
         </p>
     </div>
 </div>
 
 <div id="wallet-result" hidden>
-    <p id="wallet-truncated" class="wallet-notice" hidden>
+    <p id="wallet-truncated" class="banner banner--warning" hidden>
         This wallet holds more tokens than one lookup reads: the figures below cover its first balances only
         and may miss some positions.
     </p>
 
     <section class="kpis" id="wallet-kpis" aria-label="Key figures"></section>
 
-    <div class="grid-3">
-        <section class="card">
-            <h2>By token</h2>
-            <div class="chart chart-donut" id="wallet-by-token"></div>
+    <div class="cols cols--3">
+        <section class="section" aria-labelledby="h-by-token">
+            <header class="section__head"><h2 class="section__title" id="h-by-token">By token</h2></header>
+            <div class="section__body"><div class="chart chart--donut" id="wallet-by-token"></div></div>
         </section>
-        <section class="card">
-            <h2>By asset type</h2>
-            <div class="chart chart-donut" id="wallet-by-type"></div>
+        <section class="section" aria-labelledby="h-by-type">
+            <header class="section__head"><h2 class="section__title" id="h-by-type">By asset type</h2></header>
+            <div class="section__body"><div class="chart chart--donut" id="wallet-by-type"></div></div>
         </section>
-        <section class="card">
-            <h2>By issuer</h2>
-            <div class="chart chart-donut" id="wallet-by-issuer"></div>
+        <section class="section" aria-labelledby="h-by-issuer">
+            <header class="section__head"><h2 class="section__title" id="h-by-issuer">By issuer</h2></header>
+            <div class="section__body"><div class="chart chart--donut" id="wallet-by-issuer"></div></div>
         </section>
     </div>
 
-    <section class="card">
-        <h2>RWA positions</h2>
-        <div class="table-wrap">
-            <table class="table" id="wallet-positions" data-sortable>
-                <thead>
-                    <tr>
-                        <th data-sort="text">Token</th>
-                        <th data-sort="text">RWA</th>
-                        <th data-sort="text">Issuer</th>
-                        <th data-sort="num" class="num">Amount</th>
-                        <th data-sort="num" class="num">Value</th>
-                        <th data-sort="num" class="num">DEX liquidity</th>
-                        <th data-sort="text">Liquidity</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
+    <section class="section" aria-labelledby="h-positions">
+        <header class="section__head"><h2 class="section__title" id="h-positions">RWA positions</h2></header>
+        <div class="section__body">
+            <div class="table-wrap" role="region" tabindex="0" aria-label="RWA positions (scrolls sideways)">
+                <table class="data" id="wallet-positions" data-sortable>
+                    <caption class="sr-only">RWA positions of the wallet</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-sort="text">Token</th>
+                            <th scope="col" data-sort="text">RWA</th>
+                            <th scope="col" data-sort="text">Issuer</th>
+                            <th scope="col" data-sort="num" class="is-num">Amount</th>
+                            <th scope="col" data-sort="num" class="is-num">Value</th>
+                            <th scope="col" data-sort="num" class="is-num">DEX liquidity</th>
+                            <th scope="col" data-sort="text">Liquidity</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
         </div>
-        <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
     </section>
 
-    <details class="card wallet-others" id="wallet-others" hidden>
-        <summary id="wallet-others-summary">Other tokens</summary>
-        <p class="muted wallet-small">Tokens of the wallet that are not known Solana RWAs, largest first.</p>
-        <div class="table-wrap">
-            <table class="table" id="wallet-others-table">
-                <thead>
-                    <tr>
-                        <th>Token</th>
-                        <th>Mint</th>
-                        <th class="num">Amount</th>
-                        <th class="num">Value</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
+    <details class="section wallet-others" id="wallet-others" hidden>
+        <summary class="section__head"><span class="section__title" id="wallet-others-summary">Other tokens</span></summary>
+        <div class="section__body">
+            <p class="note">Tokens of the wallet that are not known Solana RWAs, largest first.</p>
+            <div class="table-wrap" role="region" tabindex="0" aria-label="Other tokens (scrolls sideways)">
+                <table class="data" id="wallet-others-table">
+                    <caption class="sr-only">Other tokens of the wallet</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Token</th>
+                            <th scope="col">Mint</th>
+                            <th scope="col" class="is-num">Amount</th>
+                            <th scope="col" class="is-num">Value</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p id="wallet-others-more" class="note" hidden></p>
         </div>
-        <p id="wallet-others-more" class="muted wallet-small" hidden></p>
     </details>
 </div>
 

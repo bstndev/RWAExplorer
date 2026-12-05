@@ -7,7 +7,9 @@
 //   <input data-filter-for="tokens">               keeps the rows whose text contains the query
 //   <span data-count-for="tokens" data-noun="tokens">  item count of the footer, kept in step with the filter
 //   <table data-paginate>                        shows 25 rows at a time (25 / 50 / 100 / All, remembered in this browser)
+//   <table class="data">                         every cell gets its column header as data-label (cards on phones, see site.css)
 //
+// A sortable header gets a <button class="th-btn">: it is announced as a button and works with the keyboard.
 // Missing values always stay at the bottom, whatever the direction.
 // Sorting and filtering always work on every row of the table, not only on the page shown; without JS all rows show.
 (function () {
@@ -131,7 +133,7 @@
     nav.hidden = true;
 
     var label = document.createElement('label');
-    label.className = 'pager-size muted';
+    label.className = 'pager__size';
     label.appendChild(document.createTextNode('Rows per page '));
     var select = document.createElement('select');
     select.className = 'input';
@@ -153,7 +155,7 @@
     var previous = pagerButton('Previous', 'Previous page');
     var next = pagerButton('Next', 'Next page');
     var status = document.createElement('span');
-    status.className = 'pager-status muted';
+    status.className = 'pager__status';
     status.setAttribute('aria-live', 'polite');
     previous.addEventListener('click', function () { goTo(table, v.page - 1); });
     next.addEventListener('click', function () { goTo(table, v.page + 1); });
@@ -170,7 +172,7 @@
   function pagerButton(text, label) {
     var button = document.createElement('button');
     button.type = 'button';
-    button.className = 'btn btn-ghost';
+    button.className = 'btn btn--small';
     button.textContent = text;
     button.setAttribute('aria-label', label);
     return button;
@@ -247,7 +249,37 @@
     }
   }
 
+  // Copies each column header into the data-label of its cells (read by the phone layout of site.css).
+  function labelCells(table) {
+    if (!table.tHead || !table.tHead.rows.length) { return; }
+    var headers = table.tHead.rows[0].cells;
+    var labels = [];
+    for (var i = 0; i < headers.length; i++) { labels.push(headers[i].textContent.trim()); }
+    for (var b = 0; b < table.tBodies.length; b++) {
+      var rows = table.tBodies[b].rows;
+      for (var r = 0; r < rows.length; r++) {
+        for (var c = 0; c < rows[r].cells.length && c < labels.length; c++) {
+          var cell = rows[r].cells[c];
+          if (!cell.hasAttribute('data-label')) { cell.setAttribute('data-label', labels[c]); }
+        }
+      }
+    }
+  }
+
+  // Moves the header's content into a button, so sorting is a real button for the keyboard and screen readers.
+  function sortButton(table, header) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'th-btn';
+    while (header.firstChild) { button.appendChild(header.firstChild); }
+    header.appendChild(button);
+    button.addEventListener('click', function () { sortBy(table, header); });
+  }
+
   function init() {
+    var dataTables = document.querySelectorAll('table.data');
+    for (var d = 0; d < dataTables.length; d++) { labelCells(dataTables[d]); }
+
     var tables = document.querySelectorAll('table[data-sortable]');
     for (var i = 0; i < tables.length; i++) {
       (function (table) {
@@ -258,13 +290,7 @@
         }
         var headers = table.querySelectorAll('thead th[data-sort]');
         for (var h = 0; h < headers.length; h++) {
-          (function (header) {
-            header.tabIndex = 0;
-            header.addEventListener('click', function () { sortBy(table, header); });
-            header.addEventListener('keydown', function (e) {
-              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sortBy(table, header); }
-            });
-          })(headers[h]);
+          sortButton(table, headers[h]);
         }
       })(tables[i]);
     }
@@ -278,6 +304,9 @@
       })(inputs[k]);
     }
   }
+
+  // For tables whose rows are rendered later (wallet.js).
+  window.RwaTables = { label: labelCells };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

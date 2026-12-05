@@ -1,4 +1,5 @@
 using System.Globalization;
+using RwaExplorer.Core.Analytics;
 
 namespace RwaExplorer.Web.Formatting;
 
@@ -50,26 +51,53 @@ public static class CatalogFormat
         return DisplayFormat.Change(fraction.Value * 100);
     }
 
-    /// <summary>CSS class of a signed change: "delta-up", "delta-down" or "" (zero or unknown).</summary>
-    public static string DeltaClass(double? value)
+    /// <summary>
+    /// CSS class of a change in percent: "is-pos", "is-neg" or "" (zero or unknown). Rounded like
+    /// <see cref="DisplayFormat.Change"/>, so a change shown as "0.0%" is never coloured.
+    /// </summary>
+    public static string DeltaClass(double? percent)
     {
-        if (value == null || !double.IsFinite(value.Value))
+        if (percent == null || !double.IsFinite(percent.Value))
         {
             return "";
         }
 
-        double rounded = Math.Round(value.Value, 3);
+        double rounded = Math.Round(percent.Value, 1, MidpointRounding.AwayFromZero);
         if (rounded > 0)
         {
-            return "delta-up";
+            return "is-pos";
         }
 
         if (rounded < 0)
         {
-            return "delta-down";
+            return "is-neg";
         }
 
         return "";
+    }
+
+    /// <summary>
+    /// Verified value of a group, or null when none of its tokens has one: a sum over nothing is unknown, not $0.
+    /// </summary>
+    public static double? VerifiedValue(MarketAggregate aggregate)
+    {
+        if (aggregate.TokenCount > aggregate.TokensWithoutTrustedValue)
+        {
+            return aggregate.ValueUsd;
+        }
+
+        return null;
+    }
+
+    /// <summary>DEX liquidity of a group, or null when none of its tokens has a known pool.</summary>
+    public static double? KnownLiquidity(MarketAggregate aggregate)
+    {
+        if (aggregate.NoLiquidityDataCount < aggregate.TokenCount)
+        {
+            return aggregate.LiquidityUsd;
+        }
+
+        return null;
     }
 
     /// <summary>A long address shortened for tables: "Xsc9qv…x9qEh". Short values are returned as they are.</summary>

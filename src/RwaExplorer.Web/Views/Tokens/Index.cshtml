@@ -1,68 +1,98 @@
 @model TokenListModel
 @{
     ViewData["Title"] = "Solana RWA tokens";
+    ViewData["Wide"] = true;
     TokenListFilter f = Model.Filter;
     string? classKey = f.LiquidityClass == null ? null : TokenCatalog.ClassKey(f.LiquidityClass.Value);
 }
 
-<section class="page-head">
-    <h1>Tokens</h1>
-    <p class="lead">Every tokenized real-world asset on Solana: one row per mint. Filter, sort, then open a token for its pools and depth.</p>
-</section>
+<header class="page-header">
+    <div class="page-header__main">
+        <h1 class="page-title">Tokens</h1>
+        <p class="lede">Every tokenized real-world asset on Solana: one row per mint. Filter, sort, then open a token for its pools and depth.</p>
+    </div>
+    @await Component.InvokeAsync("DataFreshness")
+</header>
 
-<section class="card">
-    <form class="filters" method="get" action="/tokens" data-autosubmit>
+<section class="section" aria-labelledby="h-tokens">
+    <header class="section__head">
+        <h2 class="section__title" id="h-tokens">Token list</h2>
+    </header>
+    <div class="section__body">
+        <form class="filters" method="get" action="/tokens" role="search" aria-label="Filter tokens" data-autosubmit>
+            @if (f.RwaId != null)
+            {
+                <input type="hidden" name="rwa" value="@f.RwaId" />
+            }
+            <label class="field">
+                <span class="field__label">Issuer</span>
+                <select class="input" name="issuer">
+                    <option value="">All issuers</option>
+                    @foreach (FilterOption o in Model.Issuers)
+                    {
+                        <option value="@o.Value" selected="@(string.Equals(o.Value, f.IssuerId, StringComparison.OrdinalIgnoreCase))">@o.Label (@DisplayFormat.Count(o.Count))</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span class="field__label">Asset type</span>
+                <select class="input" name="type">
+                    <option value="">All asset types</option>
+                    @foreach (FilterOption o in Model.AssetTypes)
+                    {
+                        <option value="@o.Value" selected="@(string.Equals(o.Value, f.AssetType, StringComparison.OrdinalIgnoreCase))">@o.Label (@DisplayFormat.Count(o.Count))</option>
+                    }
+                </select>
+            </label>
+            <label class="field field--grow">
+                <span class="field__label">Search</span>
+                <input class="input" type="search" name="q" value="@f.Query" placeholder="Token, RWA, issuer, mint…" data-filter-for="tokens" />
+            </label>
+            <fieldset class="seg-filter">
+                <legend class="field__label">Liquidity class</legend>
+                <div class="seg-filter__items">
+                    <label class="seg-filter__item">
+                        <input type="radio" name="class" value="" checked="@(classKey == null)" />
+                        <span>All</span>
+                    </label>
+                    @foreach (FilterOption o in Model.Classes)
+                    {
+                        <label class="seg-filter__item">
+                            <input type="radio" name="class" value="@o.Value" checked="@(o.Value == classKey)" />
+                            <span><i class="seg-dot seg-dot--@o.Value" aria-hidden="true"></i>@o.Label <em>@DisplayFormat.Count(o.Count)</em></span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+            <div class="actions">
+                <button class="btn btn--primary" type="submit">Apply</button>
+                @if (!f.IsEmpty)
+                {
+                    <a class="btn" href="/tokens">Clear filters</a>
+                }
+            </div>
+        </form>
+
         @if (f.RwaId != null)
         {
-            <input type="hidden" name="rwa" value="@f.RwaId" />
+            <p class="filters__active">
+                <span class="chip chip--filter">RWA: <a href="@Links.Rwa(f.RwaId)">@(Model.RwaName ?? f.RwaId)</a></span>
+            </p>
         }
-        <select class="input" name="issuer" aria-label="Issuer">
-            <option value="">All issuers</option>
-            @foreach (FilterOption o in Model.Issuers)
-            {
-                <option value="@o.Value" selected="@(string.Equals(o.Value, f.IssuerId, StringComparison.OrdinalIgnoreCase))">@o.Label (@DisplayFormat.Count(o.Count))</option>
-            }
-        </select>
-        <select class="input" name="type" aria-label="Asset type">
-            <option value="">All asset types</option>
-            @foreach (FilterOption o in Model.AssetTypes)
-            {
-                <option value="@o.Value" selected="@(string.Equals(o.Value, f.AssetType, StringComparison.OrdinalIgnoreCase))">@o.Label (@DisplayFormat.Count(o.Count))</option>
-            }
-        </select>
-        <select class="input" name="class" aria-label="Liquidity class">
-            <option value="">All liquidity classes</option>
-            @foreach (FilterOption o in Model.Classes)
-            {
-                <option value="@o.Value" selected="@(o.Value == classKey)">@o.Label (@DisplayFormat.Count(o.Count))</option>
-            }
-        </select>
-        <input class="input filters-search" type="search" name="q" value="@f.Query" placeholder="Search token, RWA, issuer, mint…"
-               aria-label="Search tokens" data-filter-for="tokens" />
-        <button class="btn" type="submit">Apply</button>
-        @if (!f.IsEmpty)
+
+        @if (Model.Rows.Count == 0)
         {
-            <a class="btn btn-ghost" href="/tokens">Clear filters</a>
+            <partial name="_EmptyState" model="@(new EmptyStateModel("No token matches these filters.", "Clear filters", "/tokens"))" />
         }
-    </form>
-
-    @if (f.RwaId != null)
-    {
-        <p class="list-count muted"><span class="chip chip-first">RWA: <a href="@Links.Rwa(f.RwaId)">@(Model.RwaName ?? f.RwaId)</a></span></p>
-    }
-
-    @if (Model.Rows.Count == 0)
-    {
-        <partial name="_EmptyState" model="@(new EmptyStateModel("No token matches these filters.", "Clear filters", "/tokens"))" />
-    }
-    else
-    {
-        <partial name="_TokenTable" model="@(new TokenTableModel(Model.Rows, "tokens"))" />
-        <div class="grid-footer">
-            <p class="list-count muted"><span data-count-for="tokens" data-noun="tokens">@DisplayFormat.Count(Model.Rows.Count) of @DisplayFormat.Count(Model.TotalCount) tokens</span></p>
-            <p class="attribution">Value: Solana supply × CoinGecko price, verified tokens only (<a href="/about#value">why some are left out</a>). Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
-        </div>
-    }
+        else
+        {
+            <partial name="_TokenTable" model="@(new TokenTableModel(Model.Rows, "tokens"))" />
+            <div class="grid-footer">
+                <p class="list-count"><span data-count-for="tokens" data-noun="tokens">@DisplayFormat.Count(Model.Rows.Count) of @DisplayFormat.Count(Model.TotalCount) tokens</span></p>
+                <p class="attribution">Value: Solana supply × CoinGecko price, verified tokens only (<a href="/about#value">why some are left out</a>). Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+            </div>
+        }
+    </div>
 </section>
 
 @section Scripts {

@@ -32,9 +32,31 @@ public class CatalogFormatTests
     {
         Assert.Equal("+1.2%", CatalogFormat.Deviation(0.012));
         Assert.Equal("-0.4%", CatalogFormat.Deviation(-0.004));
-        Assert.Equal("delta-up", CatalogFormat.DeltaClass(0.5));
-        Assert.Equal("delta-down", CatalogFormat.DeltaClass(-0.5));
+        Assert.Equal("is-pos", CatalogFormat.DeltaClass(0.5));
+        Assert.Equal("is-neg", CatalogFormat.DeltaClass(-0.5));
         Assert.Equal("", CatalogFormat.DeltaClass(null));
+    }
+
+    [Theory]
+    [InlineData(0.04)]
+    [InlineData(-0.04)]
+    [InlineData(0.0)]
+    public void A_change_shown_as_zero_is_not_coloured(double percent)
+    {
+        Assert.Equal("0.0%", DisplayFormat.Change(percent));
+        Assert.Equal("", CatalogFormat.DeltaClass(percent));
+    }
+
+    [Fact]
+    public void A_group_without_any_value_or_pool_is_unknown_not_zero()
+    {
+        MarketAggregate none = new MarketAggregate("stock", 3, 1, 1, 0, 0, 0, 3, 0, 0, 0, 3);
+        Assert.Null(CatalogFormat.VerifiedValue(none));
+        Assert.Null(CatalogFormat.KnownLiquidity(none));
+
+        MarketAggregate some = new MarketAggregate("stock", 3, 1, 1, 1200, 50, 50, 2, 0, 1, 0, 2);
+        Assert.Equal(1200, CatalogFormat.VerifiedValue(some));
+        Assert.Equal(50, CatalogFormat.KnownLiquidity(some));
     }
 
     [Fact]

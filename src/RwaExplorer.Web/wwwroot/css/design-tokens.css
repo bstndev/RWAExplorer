@@ -1,0 +1,165 @@
+/* RWAExplorer design tokens: the single source of every colour, size and spacing used by the pages
+   and read by charts.js.
+   - Components use semantic tokens (--color-text-muted), never raw values.
+   - Colour carries meaning only: change, status, alert, live data. Everything else stays neutral.
+   - Font sizes are in rem (they follow the reader's browser setting); spacing and borders in px.
+   Breakpoints (media queries cannot read custom properties):
+     narrow  < 720px   tables become cards, KPI grid on one column
+     medium  >= 720px  KPI grid on two columns
+     wide    >= 1100px KPI grid on one row, side panel on the token page */
+
+:root {
+  color-scheme: light;
+
+  /* Text */
+  --color-text-primary: #1c1c1a;
+  --color-text-secondary: #484844;
+  --color-text-muted: #666660;            /* 5.3:1 on the page background: smallest text allowed */
+  --color-head-text: #565c68;             /* table headers, KPI and field labels */
+  --color-on-accent: #ffffff;
+  --color-on-accent-muted: #dfe3fa;
+
+  /* Surfaces */
+  --color-bg: #f6f6f4;
+  --color-surface: #ffffff;
+  --color-surface-alt: #faf9f7;
+  --color-head-bg: #eff0f3;               /* section headers, table headers, filter panel */
+  --color-total-bg: #e8eaf1;              /* totals band and totals rows */
+  --color-hover: #f0f1f4;                 /* table row hover */
+  --color-hatch: rgba(28, 28, 26, 0.045); /* hatching of excluded rows */
+
+  /* Borders */
+  --color-border: #e3e2de;                /* cards and panels */
+  --color-rule: #dcdee3;                  /* table rules, inner separators */
+  --color-border-strong: #c4c2ba;         /* header underline, secondary buttons */
+  --color-border-input: #86847c;          /* form controls: 3:1 or more, required for non-text contrast */
+
+  /* Accent: interaction only (links, primary button, selected state, focus) */
+  --color-accent: #3a47a6;
+  --color-accent-strong: #2d3989;
+  --color-accent-soft: rgba(58, 71, 166, 0.12);
+  --color-focus: #3a47a6;
+
+  /* Status: text colour and tinted background, 5:1 or more between them */
+  --color-positive: #12704a;  --color-positive-bg: #e1f3ea;
+  --color-negative: #b92b2b;  --color-negative-bg: #fbe7e4;  --color-negative-line: #efbab5;
+  --color-warning: #8a5a07;   --color-warning-bg: #fbefd0;   --color-warning-line: #ecd596;
+  --color-info: #2f4aae;      --color-info-bg: #e7ebfa;
+  --color-stale: #655f55;     --color-stale-bg: #ece8df;
+
+  /* Liquidity classes: aliases of the status colours, never a hue of their own */
+  --color-class-tradable: var(--color-positive);
+  --color-class-tradable-bg: var(--color-positive-bg);
+  --color-class-thin: var(--color-warning);
+  --color-class-thin-bg: var(--color-warning-bg);
+  --color-class-illiquid: var(--color-negative);
+  --color-class-illiquid-bg: var(--color-negative-bg);
+  --color-class-nodata: var(--color-stale);
+  --color-class-nodata-bg: var(--color-stale-bg);
+
+  /* Charts (read by charts.js). Categorical hues avoid green, red and amber, kept for status. */
+  --chart-1: #3a47a6;   /* indigo */
+  --chart-2: #1f7a8c;   /* teal */
+  --chart-3: #7b4fa8;   /* violet */
+  --chart-4: #b35a35;   /* terracotta */
+  --chart-5: #a8497a;   /* rose */
+  --chart-6: #5f7186;   /* slate */
+  --chart-other: #8a877f;
+  --chart-grid: var(--color-rule);
+  --chart-axis: var(--color-text-muted);
+  --chart-tooltip-bg: var(--color-surface);
+
+  /* Typography */
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+
+  --text-2xs: 0.625rem;   /* 10px: upper-case labels only */
+  --text-xs: 0.6875rem;   /* 11px: secondary lines, chips, notes, attribution */
+  --text-sm: 0.75rem;     /* 12px: table body, buttons, breadcrumb */
+  --text-md: 0.8125rem;   /* 13px: body text, section titles */
+  --text-lg: 0.875rem;    /* 14px: emphasis */
+  --text-xl: 1.125rem;    /* 18px: step kept so the scale has no gap */
+  --text-2xl: 1.25rem;    /* 20px: totals band values */
+  --text-kpi: 1.375rem;   /* 22px: KPI values */
+  --text-title: 1.5rem;   /* 24px: page title */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --leading-body: 1.5;
+  --leading-prose: 1.6;
+  --leading-control: 1.2;
+  --leading-title: 1.15;
+  --leading-figure: 1.1;
+
+  --tracking-caps: 0.05em;
+  --tracking-tight: -0.01em;
+  --tracking-title: -0.02em;
+
+  /* Spacing */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 10px;
+  --space-5: 14px;
+  --space-6: 20px;
+  --space-7: 28px;
+  --space-8: 40px;
+
+  /* Radii */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  /* Borders */
+  --border-width: 1px;
+  --border-width-strong: 2px;
+  --border-width-marker: 3px;
+  --border-width-alert: 4px;
+
+  /* Shadows: panels are separated by borders, not by shadows */
+  --shadow-card: 0 1px 1px var(--color-hatch);
+  --shadow-popover: 0 6px 20px rgba(28, 28, 26, 0.14);
+
+  /* Component sizes */
+  --control-height: 30px;
+  --control-height-sm: 26px;
+  --table-cell-py: 3px;
+  --table-cell-px: var(--space-4);
+  --focus-ring: 3px solid var(--color-focus);
+  --focus-offset: 2px;
+  --prose-width: 70ch;
+
+  /* Layout */
+  --layout-max: 1320px;
+  --layout-max-wide: 1400px;
+  --layout-gutter: var(--space-5);
+  --layout-side: 300px;
+  --topbar-height: 48px;
+
+  /* Layers */
+  --z-sticky: 10;
+  --z-dropdown: 20;
+  --z-toast: 30;
+  --z-tooltip: 50;
+
+  /* Motion */
+  --duration-fast: 120ms;
+}
+
+@media (max-width: 719px) {
+  :root {
+    --text-title: 1.375rem;
+    --layout-gutter: var(--space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+  }
+}

@@ -58,7 +58,7 @@
     if (box._chart) { box._chart.destroy(); box._chart = null; }
     box.innerHTML = '';
     var p = document.createElement('p');
-    p.className = 'empty';
+    p.className = 'state-panel';
     p.textContent = 'Not enough history yet: the chart starts with the second market sync.';
     box.appendChild(p);
     box.style.height = 'auto';

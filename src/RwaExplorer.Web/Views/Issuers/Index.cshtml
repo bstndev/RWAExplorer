@@ -3,65 +3,79 @@
     ViewData["Title"] = "RWA issuers on Solana";
 }
 
-<section class="page-head">
-    <h1>Issuers</h1>
-    <p class="lead">Who issues tokenized real-world assets on Solana, how much value they hold and how much of it trades.</p>
-</section>
-
-<section class="card">
-    <div class="card-head">
-        <input class="input" type="search" placeholder="Filter issuers…" data-filter-for="issuers" aria-label="Filter issuers" />
+<header class="page-header">
+    <div class="page-header__main">
+        <h1 class="page-title">Issuers</h1>
+        <p class="lede">Who issues tokenized real-world assets on Solana, how much value they hold and how much of it trades.</p>
     </div>
-    @if (Model.Items.Count == 0)
-    {
-        <partial name="_EmptyState" model="@(new EmptyStateModel("No market data yet."))" />
-    }
-    else
-    {
-        <div class="table-wrap">
-            <table class="table" id="issuers" data-sortable>
-                <thead>
-                    <tr>
-                        <th data-sort="text">Issuer</th>
-                        <th data-sort="num" class="num">Tokens</th>
-                        <th data-sort="num" class="num">Value</th>
-                        <th data-sort="num" class="num">Liquidity</th>
-                        <th data-sort="num" class="num">Liq. / value</th>
-                        <th data-sort="num" class="num">Tradable</th>
-                        <th>Liquidity classes</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (IssuerListItem i in Model.Items)
-                    {
-                        MarketAggregate a = i.Aggregate;
+    @await Component.InvokeAsync("DataFreshness")
+</header>
+
+<section class="section" aria-labelledby="h-issuers">
+    <header class="section__head">
+        <h2 class="section__title" id="h-issuers">Issuer list</h2>
+        <div class="section__tools">
+            <input class="input" type="search" placeholder="Filter issuers…" data-filter-for="issuers" aria-label="Filter issuers" />
+        </div>
+    </header>
+    <div class="section__body">
+        @if (Model.Items.Count == 0)
+        {
+            <partial name="_EmptyState" model="@(new EmptyStateModel("No market data yet."))" />
+        }
+        else
+        {
+            <div class="table-wrap" role="region" tabindex="0" aria-label="Issuers (scrolls sideways)">
+                <table class="data" id="issuers" data-sortable>
+                    <caption class="sr-only">RWA issuers on Solana</caption>
+                    <thead>
                         <tr>
-                            <td>
-                                @if (i.IsKnown)
-                                {
-                                    <a href="@Links.Issuer(i.IssuerId)">@i.Name</a>
-                                }
-                                else
-                                {
-                                    <span class="muted">@i.Name</span>
-                                }
-                            </td>
-                            <td class="num" data-value="@a.TokenCount"><a href="@Links.Tokens("issuer", i.IssuerId)">@DisplayFormat.Count(a.TokenCount)</a></td>
-                            <td class="num" data-value="@DisplayFormat.Raw(a.TokenCount > a.TokensWithoutTrustedValue ? a.ValueUsd : null)">@(a.TokenCount > a.TokensWithoutTrustedValue ? DisplayFormat.Usd(a.ValueUsd) : DisplayFormat.NotAvailable)</td>
-                            <td class="num" data-value="@DisplayFormat.Raw(a.LiquidityUsd)">@DisplayFormat.Usd(a.LiquidityUsd)</td>
-                            <td class="num" data-value="@DisplayFormat.Raw(a.LiquidityRatio)">@DisplayFormat.Ratio(a.LiquidityRatio)</td>
-                            <td class="num" data-value="@a.TradableCount"><a href="/tokens?issuer=@Uri.EscapeDataString(i.IssuerId)&amp;class=tradable">@DisplayFormat.Count(a.TradableCount)</a></td>
-                            <td><partial name="_ClassBar" model="a" /></td>
+                            <th scope="col" data-sort="text">Issuer</th>
+                            <th scope="col" data-sort="num" class="is-num">Tokens</th>
+                            <th scope="col" data-sort="num" class="is-num">Value</th>
+                            <th scope="col" data-sort="num" class="is-num">Liquidity</th>
+                            <th scope="col" data-sort="num" class="is-num">Liq. / value</th>
+                            <th scope="col" data-sort="num" class="is-num">Tradable</th>
+                            <th scope="col">Liquidity classes</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-        <div class="grid-footer">
-            <p class="list-count muted"><span data-count-for="issuers" data-noun="issuers">@DisplayFormat.Count(Model.Items.Count) @(Model.Items.Count == 1 ? "issuer" : "issuers")</span></p>
-            <p class="attribution">Value: verified tokens only (<a href="/about#value">methodology</a>). Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
-        </div>
-    }
+                    </thead>
+                    <tbody>
+                        @foreach (IssuerListItem i in Model.Items)
+                        {
+                            MarketAggregate a = i.Aggregate;
+                            double? value = CatalogFormat.VerifiedValue(a);
+                            double? liquidity = CatalogFormat.KnownLiquidity(a);
+                            string valueText = DisplayFormat.Usd(value);
+                            string liquidityText = DisplayFormat.Usd(liquidity);
+                            string ratio = DisplayFormat.Ratio(a.LiquidityRatio);
+                            <tr>
+                                <td>
+                                    @if (i.IsKnown)
+                                    {
+                                        <a class="cell-link" href="@Links.Issuer(i.IssuerId)">@i.Name</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="na">@i.Name</span>
+                                    }
+                                </td>
+                                <td class="is-num" data-value="@a.TokenCount"><a href="@Links.Tokens("issuer", i.IssuerId)">@DisplayFormat.Count(a.TokenCount)</a></td>
+                                <td class="@CellCss.Num(valueText)" data-value="@DisplayFormat.Raw(value)">@valueText</td>
+                                <td class="@CellCss.Num(liquidityText)" data-value="@DisplayFormat.Raw(liquidity)">@liquidityText</td>
+                                <td class="@CellCss.Num(ratio)" data-value="@DisplayFormat.Raw(a.LiquidityRatio)">@ratio</td>
+                                <td class="is-num" data-value="@a.TradableCount"><a href="/tokens?issuer=@Uri.EscapeDataString(i.IssuerId)&amp;class=tradable">@DisplayFormat.Count(a.TradableCount)</a></td>
+                                <td><partial name="_ClassBar" model="a" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="grid-footer">
+                <p class="list-count"><span data-count-for="issuers" data-noun="issuers">@DisplayFormat.Count(Model.Items.Count) @(Model.Items.Count == 1 ? "issuer" : "issuers")</span></p>
+                <p class="attribution">Value: verified tokens only (<a href="/about#value">methodology</a>). Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+            </div>
+        }
+    </div>
 </section>
 
 @section Scripts {

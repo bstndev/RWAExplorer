@@ -1,6 +1,7 @@
 @model EmptyStateModel
-<div class="empty">
-    <p>@Model.Message</p>
+@* Instead of an empty table, chart or page: says why, with a way out. Dashed when inside a section. *@
+<div class="state-panel">
+    <p class="state-panel__text">@Model.Message</p>
     @if (Model.Href != null && Model.LinkText != null)
     {
         <a class="btn" href="@Model.Href">@Model.LinkText</a>

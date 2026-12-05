@@ -21,19 +21,22 @@ public static class LiquidityText
         }
     }
 
-    /// <summary>CSS modifier of the badge: "badge-tradable", "badge-thin", "badge-illiquid", "badge-nodata".</summary>
+    /// <summary>
+    /// CSS modifier key of the class: "tradable", "thin", "illiquid", "nodata" (chip--tradable, classbar__seg--thin…).
+    /// The colours come from the --color-class-* tokens.
+    /// </summary>
     public static string CssClass(LiquidityClass liquidityClass)
     {
         switch (liquidityClass)
         {
             case LiquidityClass.Tradable:
-                return "badge-tradable";
+                return "tradable";
             case LiquidityClass.Thin:
-                return "badge-thin";
+                return "thin";
             case LiquidityClass.Illiquid:
-                return "badge-illiquid";
+                return "illiquid";
             default:
-                return "badge-nodata";
+                return "nodata";
         }
     }
 

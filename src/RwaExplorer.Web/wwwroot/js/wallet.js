@@ -93,13 +93,16 @@
     return node;
   }
 
-  function link(href, text) {
-    var a = el('a', null, text);
+  // className is optional: 'cell-link' for a row's main link, 'link-quiet' for its others, 'btn' for an action.
+  function link(href, text, className) {
+    var a = el('a', className || null, text);
     a.href = href;
     return a;
   }
 
+  // A string cell that reads "n/a" gets the muted look of a missing value (same as CellCss.Num in C#).
   function cell(row, content, className, sortValue) {
+    if (typeof content === 'string' && content === 'n/a') { className = className ? className + ' na' : 'na'; }
     var td = el('td', className);
     if (typeof content === 'string') { td.textContent = content; } else if (content) { td.appendChild(content); }
     if (sortValue !== undefined) { td.setAttribute('data-value', sortValue === null ? '' : String(sortValue)); }
@@ -112,10 +115,15 @@
   }
 
   function twoLines(main, sub) {
-    var wrap = el('span', 'wallet-cell');
+    var wrap = el('span');
     wrap.appendChild(main);
-    if (sub) { wrap.appendChild(el('span', 'wallet-sub', sub)); }
+    if (sub) { wrap.appendChild(el('span', 'cell-sub', sub)); }
     return wrap;
+  }
+
+  // Mobile card labels: table.js copies each column header into data-label (rows rendered here come later).
+  function labelCells(table) {
+    if (window.RwaTables) { window.RwaTables.label(table); }
   }
 
   // ---------- URL ----------
@@ -160,13 +168,14 @@
   function showStatus(kind, title, text, actions) {
     statusBox.textContent = '';
     if (!kind) { return; }
-    var box = el('div', 'wallet-alert wallet-alert-' + kind);
-    if (kind === 'loading') { box.appendChild(el('span', 'wallet-spinner')); }
+    // Same look as the banners of the design system: loading (accent), warning, error.
+    var box = el('div', kind === 'loading' ? 'banner' : 'banner banner--' + kind);
+    if (kind === 'loading') { box.appendChild(el('span', 'spinner')); }
     var body = el('div');
     body.appendChild(el('strong', null, title));
-    if (text) { body.appendChild(el('p', null, text)); }
+    if (text) { body.appendChild(el('p', 'banner__text', text)); }
     if (actions && actions.length) {
-      var row = el('p', 'wallet-actions');
+      var row = el('p', 'actions');
       for (var i = 0; i < actions.length; i++) { row.appendChild(actions[i]); }
       body.appendChild(row);
     }
@@ -175,7 +184,7 @@
   }
 
   function retryButton() {
-    var button = el('button', 'btn btn-ghost', 'Try again');
+    var button = el('button', 'btn', 'Try again');
     button.type = 'button';
     button.addEventListener('click', function () {
       if (state.lastLookup) { lookup(state.lastLookup.address, state.lastLookup.origin); }
@@ -195,7 +204,7 @@
       showStatus('warning', 'Live wallet lookup is unavailable on this deployment',
         'Reading wallet balances needs a paid CoinGecko API plan, which this server does not use. '
         + 'The market, RWA, issuer and token pages work as usual from the stored data.',
-        [link('/rwas', 'Browse RWAs'), link('/tokens', 'Browse tokens')]);
+        [link('/rwas', 'Browse RWAs', 'btn'), link('/tokens', 'Browse tokens', 'btn')]);
       return;
     }
     if (status === 0 || status === 502 || status === 504 || code === 'upstream_error') {
@@ -261,17 +270,19 @@
 
   // ---------- Rendering ----------
 
+  // Same markup as the _KpiTile partial.
   function kpi(label, value, hint) {
     var tile = el('div', 'kpi');
-    tile.appendChild(el('span', 'kpi-label', label));
-    tile.appendChild(el('span', 'kpi-value', value));
-    if (hint) { tile.appendChild(el('span', 'kpi-hint', hint)); }
+    tile.appendChild(el('span', 'kpi__label', label));
+    tile.appendChild(el('span', value === 'n/a' ? 'kpi__value num na' : 'kpi__value num', value));
+    if (hint) { tile.appendChild(el('span', 'kpi__sub', hint)); }
     return tile;
   }
 
+  // Same markup as the _LiquidityBadge partial.
   function badge(className) {
-    var info = classes[className] || classes.NoData || { label: 'No data', cssClass: 'badge-nodata', definition: '' };
-    var span = el('span', 'badge ' + info.cssClass, info.label);
+    var info = classes[className] || classes.NoData || { label: 'No data', cssClass: 'nodata', definition: '' };
+    var span = el('span', 'chip chip--' + info.cssClass, info.label);
     span.title = info.definition;
     return span;
   }
@@ -348,45 +359,46 @@
       var row = el('tr');
 
       var tokenLabel = p.symbol ? p.symbol.toUpperCase() : shortAddress(p.mint);
-      cell(row, twoLines(link('/token/' + encodeURIComponent(p.mint), tokenLabel), p.name), null, tokenLabel);
+      cell(row, twoLines(link('/token/' + encodeURIComponent(p.mint), tokenLabel, 'cell-link'), p.name), null, tokenLabel);
 
       var rwaLabel = p.rwaName || p.rwaId;
-      cell(row, twoLines(link('/rwa/' + encodeURIComponent(p.rwaId), rwaLabel), assetType(p.assetType)), null, rwaLabel);
+      cell(row, twoLines(link('/rwa/' + encodeURIComponent(p.rwaId), rwaLabel, 'link-quiet'), assetType(p.assetType)), null, rwaLabel);
 
       if (p.issuerId) {
         var issuerLabel = p.issuerName || p.issuerId;
-        cell(row, link('/issuer/' + encodeURIComponent(p.issuerId), issuerLabel), null, issuerLabel);
+        cell(row, link('/issuer/' + encodeURIComponent(p.issuerId), issuerLabel, 'link-quiet'), null, issuerLabel);
       } else {
-        cell(row, 'n/a', 'muted', '');
+        cell(row, 'n/a', null, '');
       }
 
-      cell(row, amount(p.amount), 'num', rawNumber(p.amount));
+      cell(row, amount(p.amount), 'is-num', rawNumber(p.amount));
 
-      var value = el('span', null, usd(p.valueUsd));
+      var value = el('span', usable(p.valueUsd) ? null : 'na', usd(p.valueUsd));
       if (p.valueSource === 'WalletApi') {
         var mark = el('span', 'wallet-mark', '*');
         mark.title = 'No CoinGecko reference price for this token: value reported with the wallet balance.';
         value.appendChild(mark);
       }
-      cell(row, value, 'num', rawNumber(p.valueUsd));
+      cell(row, value, 'is-num', rawNumber(p.valueUsd));
 
       // A position that weighs in the pools it would be sold into is flagged under the liquidity; a small one is not.
-      var liquidity = el('span', null, usd(p.liquidityUsd));
+      var liquidity = el('span', usable(p.liquidityUsd) ? null : 'na', usd(p.liquidityUsd));
       var liquidityCell = liquidity;
       if (usable(p.poolLiquidityShare) && p.poolLiquidityShare >= POOL_SHARE_FLAG) {
-        var flag = el('span', 'wallet-sub wallet-share', 'position = ' + ratio(p.poolLiquidityShare));
+        var flag = el('span', 'cell-sub is-warn', 'position = ' + ratio(p.poolLiquidityShare));
         flag.title = 'Position value ÷ DEX liquidity of the token on Solana: the larger it is, the more a sale would move the price.';
-        liquidityCell = el('span', 'wallet-cell');
+        liquidityCell = el('span');
         liquidityCell.appendChild(liquidity);
         liquidityCell.appendChild(flag);
       }
-      cell(row, liquidityCell, 'num', rawNumber(p.liquidityUsd));
+      cell(row, liquidityCell, 'is-num', rawNumber(p.liquidityUsd));
 
       var info = classes[p.liquidityClass];
       cell(row, badge(p.liquidityClass), null, info ? info.label : '');
 
       tbody.appendChild(row);
     });
+    labelCells(table);
   }
 
   function renderOthers(others) {
@@ -407,13 +419,14 @@
     (others.top || []).forEach(function (t) {
       var row = el('tr');
       cell(row, twoLines(el('span', null, t.symbol ? t.symbol.toUpperCase() : '?'), t.name));
-      var mint = el('code', null, shortAddress(t.mint));
+      var mint = el('code', 'addr', shortAddress(t.mint));
       mint.title = t.mint;
       cell(row, mint);
-      cell(row, amount(t.amount), 'num');
-      cell(row, usd(t.valueUsd), 'num');
+      cell(row, amount(t.amount), 'is-num');
+      cell(row, usd(t.valueUsd), 'is-num');
       tbody.appendChild(row);
     });
+    labelCells(byId('wallet-others-table'));
 
     var notes = [];
     var listed = (others.top || []).length;
@@ -461,7 +474,7 @@
   function renderProviders(wallets) {
     providersBox.textContent = '';
     wallets.forEach(function (wallet) {
-      var button = el('button', 'btn btn-ghost wallet-provider');
+      var button = el('button', 'btn wallet-provider');
       button.type = 'button';
       var src = RwaWalletStandard.icon(wallet);
       if (src) {

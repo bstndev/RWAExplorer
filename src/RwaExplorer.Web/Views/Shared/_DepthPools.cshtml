@@ -1,38 +1,51 @@
 @model IEnumerable<TokenDepthPool>
-@* Per-pool ±2 % depth of one token. Stale and anomalous pools are listed but left out of the totals. *@
-<div class="table-wrap">
-    <table class="table table-compact">
+@* Per-pool ±2 % depth of one token. Stale and anomalous pools are listed, hatched, and left out of the totals. *@
+<div class="table-wrap" role="region" tabindex="0" aria-label="Depth by pool (scrolls sideways)">
+    <table class="data">
+        <caption class="sr-only">±2% depth by DEX pool</caption>
         <thead>
             <tr>
-                <th>DEX</th>
-                <th>Paired with</th>
-                <th class="num">+2% depth</th>
-                <th class="num">−2% depth</th>
-                <th class="num">24h volume</th>
-                <th>In total</th>
+                <th scope="col">DEX</th>
+                <th scope="col">Paired with</th>
+                <th scope="col" class="is-num">+2% depth</th>
+                <th scope="col" class="is-num">−2% depth</th>
+                <th scope="col" class="is-num">24h volume</th>
+                <th scope="col">In total</th>
             </tr>
         </thead>
         <tbody>
             @foreach (TokenDepthPool pool in Model)
             {
-                <tr class="@(pool.IsStale || pool.IsAnomaly ? "row-excluded" : "")">
+                string rowClass = "";
+                if (pool.IsStale)
+                {
+                    rowClass = "is-excluded is-stale";
+                }
+                else if (pool.IsAnomaly)
+                {
+                    rowClass = "is-excluded is-anomaly";
+                }
+                string up = DisplayFormat.Usd(pool.CostToMoveUp2PctUsd);
+                string down = DisplayFormat.Usd(pool.CostToMoveDown2PctUsd);
+                string volume = DisplayFormat.Usd(pool.Volume24hUsd);
+                <tr class="@rowClass">
                     <td>@(pool.MarketName ?? pool.MarketId ?? DisplayFormat.NotAvailable)</td>
                     <td title="@pool.QuoteAddress">@CatalogFormat.QuoteAsset(pool.QuoteAddress)</td>
-                    <td class="num">@DisplayFormat.Usd(pool.CostToMoveUp2PctUsd)</td>
-                    <td class="num">@DisplayFormat.Usd(pool.CostToMoveDown2PctUsd)</td>
-                    <td class="num">@DisplayFormat.Usd(pool.Volume24hUsd)</td>
+                    <td class="@CellCss.Num(up)"><span class="num">@up</span></td>
+                    <td class="@CellCss.Num(down)"><span class="num">@down</span></td>
+                    <td class="@CellCss.Num(volume)"><span class="num">@volume</span></td>
                     <td>
                         @if (pool.IsStale)
                         {
-                            <span class="muted" title="CoinGecko marks this pool as stale: its depth is out of date">No, stale</span>
+                            <span class="chip chip--stale" title="CoinGecko marks this pool as stale: its depth is out of date">No, stale</span>
                         }
                         else if (pool.IsAnomaly)
                         {
-                            <span class="muted" title="CoinGecko flags this pool's price as an anomaly">No, anomaly</span>
+                            <span class="chip chip--negative" title="CoinGecko flags this pool's price as an anomaly">No, anomaly</span>
                         }
                         else
                         {
-                            <span>Yes</span>
+                            <span class="chip chip--positive">Yes</span>
                         }
                     </td>
                 </tr>

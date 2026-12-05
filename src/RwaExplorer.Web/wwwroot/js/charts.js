@@ -48,21 +48,22 @@ var RwaCharts = (function () {
   function applyDefaults() {
     if (started || typeof Chart === 'undefined') { return; }
     started = true;
-    Chart.defaults.color = cssVar('--muted');
+    Chart.defaults.color = cssVar('--chart-axis');
     Chart.defaults.borderColor = cssVar('--chart-grid');
-    Chart.defaults.font.family = cssVar('--font');
-    Chart.defaults.plugins.tooltip.backgroundColor = cssVar('--surface-2');
-    Chart.defaults.plugins.tooltip.borderColor = cssVar('--border');
+    Chart.defaults.font.family = cssVar('--font-sans');
+    Chart.defaults.font.size = 12;
+    Chart.defaults.plugins.tooltip.backgroundColor = cssVar('--chart-tooltip-bg');
+    Chart.defaults.plugins.tooltip.borderColor = cssVar('--color-border-strong');
     Chart.defaults.plugins.tooltip.borderWidth = 1;
-    Chart.defaults.plugins.tooltip.titleColor = cssVar('--text');
-    Chart.defaults.plugins.tooltip.bodyColor = cssVar('--text');
+    Chart.defaults.plugins.tooltip.titleColor = cssVar('--color-text-primary');
+    Chart.defaults.plugins.tooltip.bodyColor = cssVar('--color-text-primary');
     Chart.defaults.maintainAspectRatio = false;
   }
 
   function showEmpty(canvas, message) {
     var box = canvas.parentNode;
     var p = document.createElement('p');
-    p.className = 'empty';
+    p.className = 'state-panel';
     p.textContent = message || 'No data';
     box.replaceChild(p, canvas);
     box.style.height = 'auto';
@@ -180,7 +181,7 @@ var RwaCharts = (function () {
   }
 
   // Values that are missing, not finite or not positive are left out (no slice for them).
-  // opts.colors (optional): one CSS variable name per value ('--tradable'…) instead of the categorical palette.
+  // opts.colors (optional): one CSS variable name per value ('--color-class-tradable'…) instead of the categorical palette.
   function donut(canvas, labels, values, opts) {
     applyDefaults();
     opts = opts || {};
@@ -207,7 +208,7 @@ var RwaCharts = (function () {
       type: 'doughnut',
       data: {
         labels: keptLabels,
-        datasets: [{ data: keptValues, backgroundColor: sliceColors, borderColor: cssVar('--surface'), borderWidth: 2 }]
+        datasets: [{ data: keptValues, backgroundColor: sliceColors, borderColor: cssVar('--color-surface'), borderWidth: 2 }]
       },
       options: {
         cutout: '62%',

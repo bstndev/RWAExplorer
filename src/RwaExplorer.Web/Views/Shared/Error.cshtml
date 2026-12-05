@@ -1,16 +1,17 @@
-﻿@model ErrorViewModel
+@model ErrorViewModel
 @{
     ViewData["Title"] = "Error";
 }
 
-<section class="page-head">
-    <h1>Something went wrong</h1>
-    <p class="lead">An error occurred while processing your request. Please try again in a moment.</p>
+<header class="page-header">
+    <h1 class="page-title">Something went wrong</h1>
+</header>
+
+<section class="state-panel state-panel--error" role="alert">
+    <p class="state-panel__text">An error occurred while processing your request. Please try again in a moment.</p>
+    @if (Model.ShowRequestId)
+    {
+        <p class="state-panel__code">Request ID: @Model.RequestId</p>
+    }
+    <a class="btn btn--primary" href="/">Back to the dashboard</a>
 </section>
-
-@if (Model.ShowRequestId)
-{
-    <p class="muted">Request ID: <code>@Model.RequestId</code></p>
-}
-
-<p><a class="btn" href="/">Back to the dashboard</a></p>

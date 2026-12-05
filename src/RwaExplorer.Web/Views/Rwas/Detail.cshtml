@@ -10,10 +10,19 @@
     DateTime? depthAsOf = depths.Count == 0 ? null : DateTime.SpecifyKind(depths.Min(d => d.FetchedAtUtc), DateTimeKind.Utc);
 }
 
-<section class="page-head">
-    <p class="breadcrumb"><a href="/rwas">RWAs</a> / <a href="/rwas?type=@Uri.EscapeDataString(rwa.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(rwa.AssetType)</a></p>
-    <h1>@rwa.Name <span class="muted">@rwa.Symbol.ToUpperInvariant()</span></h1>
-</section>
+<header class="page-header">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <ol>
+            <li><a href="/rwas">RWAs</a></li>
+            <li><a href="/rwas?type=@Uri.EscapeDataString(rwa.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(rwa.AssetType)</a></li>
+            <li aria-current="page">@rwa.Name</li>
+        </ol>
+    </nav>
+    <div class="page-header__main">
+        <h1 class="page-title">@rwa.Name<span class="page-title__sub">@rwa.Symbol.ToUpperInvariant()</span></h1>
+    </div>
+    @await Component.InvokeAsync("DataFreshness")
+</header>
 
 @if (a == null)
 {
@@ -23,9 +32,9 @@ else
 {
     var tiles = new List<KpiTileModel>
     {
-        new KpiTileModel("Value on Solana", a.TokenCount > a.TokensWithoutTrustedValue ? DisplayFormat.Usd(a.ValueUsd) : DisplayFormat.NotAvailable,
+        new KpiTileModel("Value on Solana", DisplayFormat.Usd(CatalogFormat.VerifiedValue(a)),
             a.TokensWithoutTrustedValue > 0 ? DisplayFormat.Count(a.TokensWithoutTrustedValue) + " version(s) without a verified value left out" : "All versions verified", "/about#value"),
-        new KpiTileModel("DEX liquidity", DisplayFormat.Usd(a.LiquidityUsd), "Liquidity / value: " + DisplayFormat.Ratio(a.LiquidityRatio)),
+        new KpiTileModel("DEX liquidity", DisplayFormat.Usd(CatalogFormat.KnownLiquidity(a)), "Liquidity / value: " + DisplayFormat.Ratio(a.LiquidityRatio)),
         new KpiTileModel("Versions", DisplayFormat.Count(a.TokenCount), "See it in matrix", null, null, Links.MatrixRow(rwa.Id)),
         new KpiTileModel("Median price", CatalogFormat.Price(Model.Comparison.MedianPriceUsd), "24h: " + DisplayFormat.Change(Model.Change24hPct), null, CatalogFormat.DeltaClass(Model.Change24hPct)),
     };
@@ -37,67 +46,70 @@ else
         }
     </section>
 
-    <section class="card">
-        <div class="card-head">
-            <h2>Versions compared</h2>
-            <input class="input" type="search" placeholder="Filter…" data-filter-for="versions" aria-label="Filter versions" />
-        </div>
-        <div class="table-wrap">
-            <table class="table" id="versions" data-sortable>
-                <thead>
-                    <tr>
-                        <th data-sort="text">Token</th>
-                        <th data-sort="text">Issuer</th>
-                        <th data-sort="text">Chain</th>
-                        <th data-sort="num" class="num">Price</th>
-                        <th data-sort="num" class="num" title="(price − median of the versions) / median">vs median</th>
-                        <th data-sort="num" class="num">Value</th>
-                        <th data-sort="num" class="num">Liquidity</th>
-                        <th data-sort="num" class="num" title="Cost to move the price up 2% / down 2%">±2% depth</th>
-                        <th data-sort="text">Liquidity class</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (RwaVersion v in Model.Comparison.Versions)
-                    {
-                        TokenStateRow t = v.Token;
-                        TokenDepth? d = Model.Depths.ContainsKey(t.TokenId) ? Model.Depths[t.TokenId] : null;
+    <section class="section" aria-labelledby="h-versions">
+        <header class="section__head">
+            <h2 class="section__title" id="h-versions">Versions compared</h2>
+            <div class="section__tools">
+                <input class="input" type="search" placeholder="Filter…" data-filter-for="versions" aria-label="Filter versions" />
+            </div>
+        </header>
+        <div class="section__body">
+            <div class="table-wrap" role="region" tabindex="0" aria-label="Versions (scrolls sideways)">
+                <table class="data" id="versions" data-sortable>
+                    <caption class="sr-only">Solana versions of @rwa.Name</caption>
+                    <thead>
                         <tr>
-                            <td><a href="@Links.Token(t.Mint)">@CatalogFormat.Symbol(t.Symbol, rwa.Symbol.ToUpperInvariant())</a> <span class="cell-sub">@t.Name</span></td>
-                            <td>
-                                @if (string.IsNullOrWhiteSpace(t.IssuerId))
-                                {
-                                    <span class="muted">Unknown</span>
-                                }
-                                else
-                                {
-                                    <a href="@Links.Issuer(t.IssuerId)">@CatalogPresenter.IssuerLabel(t.IssuerId, t.IssuerName)</a>
-                                }
-                            </td>
-                            <td>Solana</td>
-                            <td class="num" data-value="@DisplayFormat.Raw(t.PriceUsd)">@CatalogFormat.Price(t.PriceUsd)</td>
-                            <td class="num" data-value="@DisplayFormat.Raw(v.DeviationVsMedian)">@CatalogFormat.Deviation(v.DeviationVsMedian)</td>
-                            <td class="num" data-value="@DisplayFormat.Raw(t.TrustedValueUsd)">@DisplayFormat.Usd(t.TrustedValueUsd)</td>
-                            <td class="num" data-value="@DisplayFormat.Raw(t.UsableLiquidityUsd)">@DisplayFormat.Usd(t.UsableLiquidityUsd)</td>
-                            <td class="num" data-value="@DisplayFormat.Raw(d?.CostToMoveUp2PctUsd)">
-                                @if (d == null || (d.CostToMoveUp2PctUsd == null && d.CostToMoveDown2PctUsd == null))
-                                {
-                                    @DisplayFormat.NotAvailable
-                                }
-                                else
-                                {
-                                    @(DisplayFormat.Usd(d.CostToMoveUp2PctUsd) + " / " + DisplayFormat.Usd(d.CostToMoveDown2PctUsd))
-                                }
-                            </td>
-                            <td data-value="@(t.LiquidityClass == LiquidityClass.NoData ? 4 : (int)t.LiquidityClass)"><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(t)" /></td>
+                            <th scope="col" data-sort="text">Token</th>
+                            <th scope="col" data-sort="text">Issuer</th>
+                            <th scope="col" data-sort="num" class="is-num">Price</th>
+                            <th scope="col" data-sort="num" class="is-num" title="(price − median of the versions) / median">vs median</th>
+                            <th scope="col" data-sort="num" class="is-num">Value</th>
+                            <th scope="col" data-sort="num" class="is-num">Liquidity</th>
+                            <th scope="col" data-sort="num" class="is-num" title="Cost to move the price up 2% / down 2%">±2% depth</th>
+                            <th scope="col" data-sort="text">Liquidity class</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-        <div class="grid-footer">
-            <p class="list-count muted"><span data-count-for="versions" data-noun="versions">@DisplayFormat.Count(Model.Comparison.Versions.Count) @(Model.Comparison.Versions.Count == 1 ? "version" : "versions")</span></p>
-            <p class="attribution">Price: CoinGecko price of each version (onchain DEX price when it has none).@(depthAsOf == null ? "" : " Depth as of " + DisplayFormat.DateTimeUtc(depthAsOf.Value) + ".") Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+                    </thead>
+                    <tbody>
+                        @foreach (RwaVersion v in Model.Comparison.Versions)
+                        {
+                            TokenStateRow t = v.Token;
+                            TokenDepth? d = Model.Depths.ContainsKey(t.TokenId) ? Model.Depths[t.TokenId] : null;
+                            string price = CatalogFormat.Price(t.PriceUsd);
+                            string deviation = CatalogFormat.Deviation(v.DeviationVsMedian);
+                            string value = DisplayFormat.Usd(t.TrustedValueUsd);
+                            string liquidity = DisplayFormat.Usd(t.UsableLiquidityUsd);
+                            string depthText = DisplayFormat.NotAvailable;
+                            if (d != null && (d.CostToMoveUp2PctUsd != null || d.CostToMoveDown2PctUsd != null))
+                            {
+                                depthText = DisplayFormat.Usd(d.CostToMoveUp2PctUsd) + " / " + DisplayFormat.Usd(d.CostToMoveDown2PctUsd);
+                            }
+                            <tr>
+                                <td><a class="cell-link" href="@Links.Token(t.Mint)">@CatalogFormat.Symbol(t.Symbol, rwa.Symbol.ToUpperInvariant())</a><span class="cell-sub">@t.Name</span></td>
+                                <td>
+                                    @if (string.IsNullOrWhiteSpace(t.IssuerId))
+                                    {
+                                        <span class="na">Unknown</span>
+                                    }
+                                    else
+                                    {
+                                        <a class="link-quiet" href="@Links.Issuer(t.IssuerId)">@CatalogPresenter.IssuerLabel(t.IssuerId, t.IssuerName)</a>
+                                    }
+                                </td>
+                                <td class="@CellCss.Num(price)" data-value="@DisplayFormat.Raw(t.PriceUsd)">@price</td>
+                                <td class="@CellCss.Num(deviation)" data-value="@DisplayFormat.Raw(v.DeviationVsMedian)">@deviation</td>
+                                <td class="@CellCss.Num(value)" data-value="@DisplayFormat.Raw(t.TrustedValueUsd)">@value</td>
+                                <td class="@CellCss.Num(liquidity)" data-value="@DisplayFormat.Raw(t.UsableLiquidityUsd)">@liquidity</td>
+                                <td class="@CellCss.Num(depthText)" data-value="@DisplayFormat.Raw(d?.CostToMoveUp2PctUsd)">@depthText</td>
+                                <td data-value="@(t.LiquidityClass == LiquidityClass.NoData ? 4 : (int)t.LiquidityClass)"><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(t)" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="grid-footer">
+                <p class="list-count"><span data-count-for="versions" data-noun="versions">@DisplayFormat.Count(Model.Comparison.Versions.Count) @(Model.Comparison.Versions.Count == 1 ? "version" : "versions")</span></p>
+                <p class="attribution">Price: CoinGecko price of each version (onchain DEX price when it has none).@(depthAsOf == null ? "" : " Depth as of " + DisplayFormat.DateTimeUtc(depthAsOf.Value) + ".") Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+            </div>
         </div>
     </section>
 }

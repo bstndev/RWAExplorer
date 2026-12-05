@@ -18,13 +18,15 @@ public class LiquidityTextTests
         }
     }
 
+    private static readonly string[] ClassKeys = new[] { "tradable", "thin", "illiquid", "nodata" };
+
     [Fact]
     public void Every_class_has_a_label_a_css_class_and_a_definition()
     {
         foreach (LiquidityClass liquidityClass in Enum.GetValues<LiquidityClass>())
         {
             Assert.False(string.IsNullOrWhiteSpace(LiquidityText.Label(liquidityClass)));
-            Assert.StartsWith("badge-", LiquidityText.CssClass(liquidityClass), StringComparison.Ordinal);
+            Assert.Contains(LiquidityText.CssClass(liquidityClass), ClassKeys);
             Assert.False(string.IsNullOrWhiteSpace(LiquidityText.Definition(liquidityClass)));
         }
     }

@@ -1,23 +1,29 @@
-﻿<!DOCTYPE html>
+@{
+    // Long lists (ViewData["Wide"] = true) use a wider page: every band of the page keeps the same edges.
+    string shell = ViewData["Wide"] != null ? "shell shell--wide" : "shell";
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light" />
     <title>@ViewData["Title"] — RWAExplorer</title>
+    <link rel="stylesheet" href="~/css/design-tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Head", required: false)
 </head>
 <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <header class="topbar">
-        <div class="container topbar-inner">
+        <div class="@shell topbar__inner">
             <a class="brand" href="/">RWA<span>Explorer</span></a>
             <nav class="nav" aria-label="Main">
                 @foreach (NavItem item in SiteNav.Items)
                 {
                     if (SiteNav.IsActive(item, Context.Request.Path))
                     {
-                        <a href="@item.Href" class="active" aria-current="page">@item.Label</a>
+                        <a href="@item.Href" aria-current="page">@item.Label</a>
                     }
                     else
                     {
@@ -28,25 +34,25 @@
         </div>
     </header>
 
-    <main role="main" class="container">
+    <main id="main" class="@shell">
         @RenderBody()
     </main>
 
     <footer class="footer">
-        <div class="container footer-inner">
+        <div class="@shell footer__inner">
             <p>
                 Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>.
                 Informational only. Not financial advice.
             </p>
-            <p class="footer-meta">
-                @await Component.InvokeAsync("DataFreshness")
-                <span aria-hidden="true">·</span>
+            <p>
                 <a href="/about">Methodology</a>
                 <span aria-hidden="true">·</span>
                 <a href="/legal">Legal</a>
             </p>
         </div>
     </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)

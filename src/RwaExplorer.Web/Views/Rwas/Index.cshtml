@@ -3,70 +3,91 @@
     ViewData["Title"] = "Tokenized RWAs on Solana";
 }
 
-<section class="page-head">
-    <h1>RWAs</h1>
-    <p class="lead">Real-world assets tokenized on Solana. One RWA can exist in several versions, from different issuers.</p>
-</section>
+<header class="page-header">
+    <div class="page-header__main">
+        <h1 class="page-title">RWAs</h1>
+        <p class="lede">Real-world assets tokenized on Solana. One RWA can exist in several versions, from different issuers.</p>
+    </div>
+    @await Component.InvokeAsync("DataFreshness")
+</header>
 
-<section class="card">
-    <form class="filters" method="get" action="/rwas" data-autosubmit>
-        <select class="input" name="type" aria-label="Asset type">
-            <option value="">All asset types</option>
-            @foreach (FilterOption o in Model.AssetTypes)
-            {
-                <option value="@o.Value" selected="@(string.Equals(o.Value, Model.AssetType, StringComparison.OrdinalIgnoreCase))">@o.Label</option>
-            }
-        </select>
-        <input class="input filters-search" type="search" placeholder="Filter RWAs…" data-filter-for="rwas" aria-label="Filter RWAs" />
-        @if (Model.AssetType != null)
-        {
-            <a class="btn btn-ghost" href="/rwas">Clear filter</a>
-        }
-    </form>
-
-    @if (Model.Items.Count == 0)
-    {
-        <partial name="_EmptyState" model="@(new EmptyStateModel("No RWA matches this filter.", "Show all RWAs", "/rwas"))" />
-    }
-    else
-    {
-        <div class="table-wrap">
-            <table class="table" id="rwas" data-sortable data-paginate>
-                <thead>
-                    <tr>
-                        <th data-sort="text">RWA</th>
-                        <th data-sort="text">Type</th>
-                        <th data-sort="num" class="num">Tokens</th>
-                        <th data-sort="num" class="num">Value</th>
-                        <th data-sort="num" class="num">Liquidity</th>
-                        <th data-sort="num" class="num">Liq. / value</th>
-                        <th data-sort="num" class="num">24h</th>
-                        <th data-sort="text">Best class</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (RwaListItem r in Model.Items)
+<section class="section" aria-labelledby="h-rwas">
+    <header class="section__head">
+        <h2 class="section__title" id="h-rwas">RWA list</h2>
+    </header>
+    <div class="section__body">
+        <form class="filters" method="get" action="/rwas" role="search" aria-label="Filter RWAs" data-autosubmit>
+            <label class="field">
+                <span class="field__label">Asset type</span>
+                <select class="input" name="type">
+                    <option value="">All asset types</option>
+                    @foreach (FilterOption o in Model.AssetTypes)
                     {
-                        MarketAggregate a = r.Aggregate;
+                        <option value="@o.Value" selected="@(string.Equals(o.Value, Model.AssetType, StringComparison.OrdinalIgnoreCase))">@o.Label</option>
+                    }
+                </select>
+            </label>
+            <label class="field field--grow">
+                <span class="field__label">Search</span>
+                <input class="input" type="search" placeholder="Filter RWAs…" data-filter-for="rwas" />
+            </label>
+            @if (Model.AssetType != null)
+            {
+                <div class="actions"><a class="btn" href="/rwas">Clear filter</a></div>
+            }
+        </form>
+
+        @if (Model.Items.Count == 0)
+        {
+            <partial name="_EmptyState" model="@(new EmptyStateModel("No RWA matches this filter.", "Show all RWAs", "/rwas"))" />
+        }
+        else
+        {
+            <div class="table-wrap" role="region" tabindex="0" aria-label="RWAs (scrolls sideways)">
+                <table class="data" id="rwas" data-sortable data-paginate>
+                    <caption class="sr-only">Tokenized RWAs on Solana</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-sort="text">RWA</th>
+                            <th scope="col" data-sort="text">Type</th>
+                            <th scope="col" data-sort="num" class="is-num">Tokens</th>
+                            <th scope="col" data-sort="num" class="is-num">Value</th>
+                            <th scope="col" data-sort="num" class="is-num">Liquidity</th>
+                            <th scope="col" data-sort="num" class="is-num">Liq. / value</th>
+                            <th scope="col" data-sort="num" class="is-num">24h</th>
+                            <th scope="col" data-sort="text">Best class</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (RwaListItem r in Model.Items)
+                        {
+                            MarketAggregate a = r.Aggregate;
+                            double? value = CatalogFormat.VerifiedValue(a);
+                            double? liquidity = CatalogFormat.KnownLiquidity(a);
+                            string valueText = DisplayFormat.Usd(value);
+                            string liquidityText = DisplayFormat.Usd(liquidity);
+                            string ratio = DisplayFormat.Ratio(a.LiquidityRatio);
+                            string change = DisplayFormat.Change(r.Change24hPct);
 <tr>
-<td><a href="@Links.Rwa(r.RwaId)">@r.Name</a> <span class="cell-sub">@r.Symbol.ToUpperInvariant()</span></td>
+<td><a class="cell-link" href="@Links.Rwa(r.RwaId)">@r.Name</a><span class="cell-sub">@r.Symbol.ToUpperInvariant()</span></td>
 <td><a class="link-quiet" href="/rwas?type=@Uri.EscapeDataString(r.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(r.AssetType)</a></td>
-<td class="num" data-value="@a.TokenCount"><a href="@Links.Tokens("rwa", r.RwaId)">@DisplayFormat.Count(a.TokenCount)</a></td>
-<td class="num" data-value="@DisplayFormat.Raw(a.TokenCount > a.TokensWithoutTrustedValue ? a.ValueUsd : null)">@(a.TokenCount > a.TokensWithoutTrustedValue ? DisplayFormat.Usd(a.ValueUsd) : DisplayFormat.NotAvailable)</td>
-<td class="num" data-value="@DisplayFormat.Raw(a.LiquidityUsd)">@DisplayFormat.Usd(a.LiquidityUsd)</td>
-<td class="num" data-value="@DisplayFormat.Raw(a.LiquidityRatio)">@DisplayFormat.Ratio(a.LiquidityRatio)</td>
-<td class="num @CatalogFormat.DeltaClass(r.Change24hPct)" data-value="@DisplayFormat.Raw(r.Change24hPct)">@DisplayFormat.Change(r.Change24hPct)</td>
+<td class="is-num" data-value="@a.TokenCount"><a href="@Links.Tokens("rwa", r.RwaId)">@DisplayFormat.Count(a.TokenCount)</a></td>
+<td class="@CellCss.Num(valueText)" data-value="@DisplayFormat.Raw(value)">@valueText</td>
+<td class="@CellCss.Num(liquidityText)" data-value="@DisplayFormat.Raw(liquidity)">@liquidityText</td>
+<td class="@CellCss.Num(ratio)" data-value="@DisplayFormat.Raw(a.LiquidityRatio)">@ratio</td>
+<td class="@CellCss.Num(change, CatalogFormat.DeltaClass(r.Change24hPct))" data-value="@DisplayFormat.Raw(r.Change24hPct)">@change</td>
 <td data-value="@(r.BestClass == LiquidityClass.NoData ? 4 : (int)r.BestClass)"><partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(r.BestClass))" /></td>
 </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-        <div class="grid-footer">
-            <p class="list-count muted"><span data-count-for="rwas" data-noun="RWAs">@DisplayFormat.Count(Model.Items.Count) @(Model.Items.Count == 1 ? "RWA" : "RWAs")</span></p>
-            <p class="attribution">Value: verified versions only. 24h: median price change of the versions. Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
-        </div>
-    }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="grid-footer">
+                <p class="list-count"><span data-count-for="rwas" data-noun="RWAs">@DisplayFormat.Count(Model.Items.Count) @(Model.Items.Count == 1 ? "RWA" : "RWAs")</span></p>
+                <p class="attribution">Value: verified versions only. 24h: median price change of the versions. Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+            </div>
+        }
+    </div>
 </section>
 
 @section Scripts {

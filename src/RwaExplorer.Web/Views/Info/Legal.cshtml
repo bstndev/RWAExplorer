@@ -3,36 +3,40 @@
     ViewData["Title"] = "Legal notice";
 }
 
-<section class="page-head">
-    <h1>Legal notice</h1>
-</section>
+<header class="page-header">
+    <div class="page-header__main">
+        <h1 class="page-title">Legal notice</h1>
+    </div>
+</header>
 
-<section class="card prose">
-    <h2>Publisher</h2>
-    <p>RWAExplorer is published by a private individual, as a non-commercial project.</p>
-    <p>Contact: <a href="mailto:hello@@@Model.Domain">hello@@@Model.Domain</a></p>
+<section class="section" aria-label="Legal notice">
+    <div class="section__body prose">
+        <h2>Publisher</h2>
+        <p>RWAExplorer is published by a private individual, as a non-commercial project.</p>
+        <p>Contact: <a href="mailto:hello@@@Model.Domain">hello@@@Model.Domain</a></p>
 
-    <h2>Hosting</h2>
-    @if (Model.HostName == null)
-    {
-        <p class="muted">Hosting provider: to be completed.</p>
-    }
-    else
-    {
-        <p>@Model.HostName</p>
-    }
+        <h2>Hosting</h2>
+        @if (Model.HostName == null)
+        {
+            <p class="note">Hosting provider: to be completed.</p>
+        }
+        else
+        {
+            <p>@Model.HostName</p>
+        }
 
-    <h2>Privacy</h2>
-    <p>
-        Wallet addresses entered on the site are used only to compute the exposure shown to you: they are
-        <strong>never stored</strong> in a database and never logged. The result stays in server memory for about a minute so
-        that reloading the page does not query the API again, then it is discarded. The site sets no tracking cookie.
-    </p>
+        <h2>Privacy</h2>
+        <p>
+            Wallet addresses entered on the site are used only to compute the exposure shown to you: they are
+            <strong>never stored</strong> in a database and never logged. The result stays in server memory for about a minute so
+            that reloading the page does not query the API again, then it is discarded. The site sets no tracking cookie.
+        </p>
 
-    <h2>Data</h2>
-    <p>
-        Market data is provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>.
-        It is shown for information only, without any guarantee of accuracy or completeness. Nothing on this site is financial
-        advice. See the <a href="/about">methodology</a> for how each figure is computed.
-    </p>
+        <h2>Data</h2>
+        <p>
+            Market data is provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>.
+            It is shown for information only, without any guarantee of accuracy or completeness. Nothing on this site is financial
+            advice. See the <a href="/about">methodology</a> for how each figure is computed.
+        </p>
+    </div>
 </section>

@@ -1,30 +1,32 @@
 @model KpiTileModel
+@* Key figure: label, value, one line of explanation. A tile with Href is a link as a whole. *@
 @{
-    string hintClass = Model.HintClass == null ? "kpi-hint" : "kpi-hint " + Model.HintClass;
+    string subClass = Model.HintClass == null ? "kpi__sub" : "kpi__sub " + Model.HintClass;
+    bool missing = Model.Value == DisplayFormat.NotAvailable;
 }
 @if (Model.Href == null)
 {
     <div class="kpi">
-        <span class="kpi-label">@Model.Label</span>
-        <span class="kpi-value">@Model.Value</span>
+        <span class="kpi__label">@Model.Label</span>
+        <span class="kpi__value num@(missing ? " na" : "")">@Model.Value</span>
         @if (Model.Hint != null && Model.HintHref != null)
         {
-            <a class="@hintClass" href="@Model.HintHref">@Model.Hint</a>
+            <a class="@subClass" href="@Model.HintHref">@Model.Hint</a>
         }
         else if (Model.Hint != null)
         {
-            <span class="@hintClass">@Model.Hint</span>
+            <span class="@subClass">@Model.Hint</span>
         }
     </div>
 }
 else
 {
-    <a class="kpi kpi-link" href="@Model.Href">
-        <span class="kpi-label">@Model.Label</span>
-        <span class="kpi-value">@Model.Value</span>
+    <a class="kpi" href="@Model.Href">
+        <span class="kpi__label">@Model.Label</span>
+        <span class="kpi__value num@(missing ? " na" : "")">@Model.Value</span>
         @if (Model.Hint != null)
         {
-            <span class="@hintClass">@Model.Hint</span>
+            <span class="@subClass">@Model.Hint</span>
         }
     </a>
 }

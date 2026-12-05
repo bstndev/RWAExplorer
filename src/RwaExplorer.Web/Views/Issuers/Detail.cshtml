@@ -5,11 +5,19 @@
     MarketAggregate? a = Model.Aggregate;
 }
 
-<section class="page-head">
-    <p class="breadcrumb"><a href="/issuers">Issuers</a></p>
-    <h1>@issuer.Name</h1>
-    <p class="lead">Tokenized real-world assets issued by @issuer.Name on Solana.</p>
-</section>
+<header class="page-header">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <ol>
+            <li><a href="/issuers">Issuers</a></li>
+            <li aria-current="page">@issuer.Name</li>
+        </ol>
+    </nav>
+    <div class="page-header__main">
+        <h1 class="page-title">@issuer.Name</h1>
+        <p class="lede">Tokenized real-world assets issued by @issuer.Name on Solana.</p>
+    </div>
+    @await Component.InvokeAsync("DataFreshness")
+</header>
 
 @if (a == null)
 {
@@ -19,9 +27,9 @@ else
 {
     var tiles = new List<KpiTileModel>
     {
-        new KpiTileModel("Value on Solana", a.TokenCount > a.TokensWithoutTrustedValue ? DisplayFormat.Usd(a.ValueUsd) : DisplayFormat.NotAvailable,
+        new KpiTileModel("Value on Solana", DisplayFormat.Usd(CatalogFormat.VerifiedValue(a)),
             a.TokensWithoutTrustedValue > 0 ? DisplayFormat.Count(a.TokensWithoutTrustedValue) + " tokens without a verified value left out" : "All tokens verified", "/about#value"),
-        new KpiTileModel("DEX liquidity", DisplayFormat.Usd(a.LiquidityUsd), "Liquidity / value: " + DisplayFormat.Ratio(a.LiquidityRatio)),
+        new KpiTileModel("DEX liquidity", DisplayFormat.Usd(CatalogFormat.KnownLiquidity(a)), "Liquidity / value: " + DisplayFormat.Ratio(a.LiquidityRatio)),
         new KpiTileModel("Tokens", DisplayFormat.Count(a.TokenCount), null, Links.Tokens("issuer", issuer.Id)),
         new KpiTileModel("Tradable", DisplayFormat.Count(a.TradableCount), "tokens with enough DEX liquidity", "/tokens?issuer=" + Uri.EscapeDataString(issuer.Id) + "&class=tradable"),
     };
@@ -33,64 +41,77 @@ else
         }
     </section>
 
-    <div class="grid-2">
-        <section class="card">
-            <h2>Tokens by liquidity class</h2>
-            <div class="chart chart-donut">
-                <canvas id="issuer-classes" aria-label="Tokens by liquidity class"></canvas>
+    <div class="cols">
+        <section class="section" aria-labelledby="h-classes">
+            <header class="section__head"><h2 class="section__title" id="h-classes">Tokens by liquidity class</h2></header>
+            <div class="section__body">
+                <div class="chart chart--donut">
+                    <canvas id="issuer-classes" aria-label="Tokens by liquidity class"></canvas>
+                </div>
+                <ul class="class-legend">
+                    @foreach (FilterOption o in CatalogPresenter.ClassOptions(Model.Rows))
+                    {
+                        LiquidityClass c = TokenCatalog.ParseClass(o.Value) ?? LiquidityClass.NoData;
+                        <li>
+                            <partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(c))" />
+                            <a class="num" href="/tokens?issuer=@Uri.EscapeDataString(issuer.Id)&amp;class=@o.Value">@DisplayFormat.Count(o.Count)</a>
+                            <span class="class-legend__text">@LiquidityText.Definition(c)</span>
+                        </li>
+                    }
+                </ul>
             </div>
-            <ul class="legend legend-compact">
-                @foreach (FilterOption o in CatalogPresenter.ClassOptions(Model.Rows))
-                {
-                    LiquidityClass c = TokenCatalog.ParseClass(o.Value) ?? LiquidityClass.NoData;
-                    <li>
-                        <partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(c))" />
-                        <a class="num" href="/tokens?issuer=@Uri.EscapeDataString(issuer.Id)&amp;class=@o.Value">@DisplayFormat.Count(o.Count)</a>
-                        <span class="muted">@LiquidityText.Definition(c)</span>
-                    </li>
-                }
-            </ul>
         </section>
-        <section class="card">
-            <h2>By asset type</h2>
-            <div class="table-wrap">
-                <table class="table" id="issuer-types" data-sortable>
-                    <thead>
-                        <tr>
-                            <th data-sort="text">Type</th>
-                            <th data-sort="num" class="num">Tokens</th>
-                            <th data-sort="num" class="num">Value</th>
-                            <th data-sort="num" class="num">Liquidity</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (MarketAggregate t in Model.ByAssetType)
-                        {
+        <section class="section" aria-labelledby="h-types">
+            <header class="section__head"><h2 class="section__title" id="h-types">By asset type</h2></header>
+            <div class="section__body">
+                <div class="table-wrap" role="region" tabindex="0" aria-label="By asset type (scrolls sideways)">
+                    <table class="data" id="issuer-types" data-sortable>
+                        <caption class="sr-only">@issuer.Name tokens by asset type</caption>
+                        <thead>
                             <tr>
-                                <td><a href="/tokens?issuer=@Uri.EscapeDataString(issuer.Id)&amp;type=@Uri.EscapeDataString(t.Key)">@DisplayFormat.AssetType(t.Key)</a></td>
-                                <td class="num" data-value="@t.TokenCount">@DisplayFormat.Count(t.TokenCount)</td>
-                                <td class="num" data-value="@DisplayFormat.Raw(t.ValueUsd)">@DisplayFormat.Usd(t.ValueUsd)</td>
-                                <td class="num" data-value="@DisplayFormat.Raw(t.LiquidityUsd)">@DisplayFormat.Usd(t.LiquidityUsd)</td>
+                                <th scope="col" data-sort="text">Type</th>
+                                <th scope="col" data-sort="num" class="is-num">Tokens</th>
+                                <th scope="col" data-sort="num" class="is-num">Value</th>
+                                <th scope="col" data-sort="num" class="is-num">Liquidity</th>
                             </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-            <div class="grid-footer">
-                <p class="list-count muted">@DisplayFormat.Count(Model.ByAssetType.Count) asset @(Model.ByAssetType.Count == 1 ? "type" : "types")</p>
+                        </thead>
+                        <tbody>
+                            @foreach (MarketAggregate t in Model.ByAssetType)
+                            {
+                                double? value = CatalogFormat.VerifiedValue(t);
+                                double? liquidity = CatalogFormat.KnownLiquidity(t);
+                                string valueText = DisplayFormat.Usd(value);
+                                string liquidityText = DisplayFormat.Usd(liquidity);
+                                <tr>
+                                    <td><a class="link-quiet" href="/tokens?issuer=@Uri.EscapeDataString(issuer.Id)&amp;type=@Uri.EscapeDataString(t.Key)">@DisplayFormat.AssetType(t.Key)</a></td>
+                                    <td class="is-num" data-value="@t.TokenCount">@DisplayFormat.Count(t.TokenCount)</td>
+                                    <td class="@CellCss.Num(valueText)" data-value="@DisplayFormat.Raw(value)">@valueText</td>
+                                    <td class="@CellCss.Num(liquidityText)" data-value="@DisplayFormat.Raw(liquidity)">@liquidityText</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="grid-footer">
+                    <p class="list-count">@DisplayFormat.Count(Model.ByAssetType.Count) asset @(Model.ByAssetType.Count == 1 ? "type" : "types")</p>
+                </div>
             </div>
         </section>
     </div>
 
-    <section class="card">
-        <div class="card-head">
-            <h2>Tokens</h2>
-            <input class="input" type="search" placeholder="Filter…" data-filter-for="issuer-tokens" aria-label="Filter tokens" />
-        </div>
-        <partial name="_TokenTable" model="@(new TokenTableModel(Model.Rows, "issuer-tokens", false))" />
-        <div class="grid-footer">
-            <p class="list-count muted"><span data-count-for="issuer-tokens" data-noun="tokens">@DisplayFormat.Count(Model.Rows.Count) @(Model.Rows.Count == 1 ? "token" : "tokens")</span></p>
-            <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+    <section class="section" aria-labelledby="h-tokens">
+        <header class="section__head">
+            <h2 class="section__title" id="h-tokens">Tokens</h2>
+            <div class="section__tools">
+                <input class="input" type="search" placeholder="Filter…" data-filter-for="issuer-tokens" aria-label="Filter tokens" />
+            </div>
+        </header>
+        <div class="section__body">
+            <partial name="_TokenTable" model="@(new TokenTableModel(Model.Rows, "issuer-tokens", false))" />
+            <div class="grid-footer">
+                <p class="list-count"><span data-count-for="issuer-tokens" data-noun="tokens">@DisplayFormat.Count(Model.Rows.Count) @(Model.Rows.Count == 1 ? "token" : "tokens")</span></p>
+                <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+            </div>
         </div>
     </section>
 
@@ -110,7 +131,7 @@ else
             var data = document.getElementById('issuer-classes-data');
             if (data) {
                 var d = JSON.parse(data.textContent);
-                RwaCharts.donut(document.getElementById('issuer-classes'), d.labels, d.values, { format: 'number', colors: ['--tradable', '--thin', '--illiquid', '--nodata'] });
+                RwaCharts.donut(document.getElementById('issuer-classes'), d.labels, d.values, { format: 'number', colors: ['--color-class-tradable', '--color-class-thin', '--color-class-illiquid', '--color-class-nodata'] });
             }
         })();
     </script>

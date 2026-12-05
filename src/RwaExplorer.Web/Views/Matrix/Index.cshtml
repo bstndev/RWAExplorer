@@ -6,10 +6,13 @@
     IReadOnlyList<LiquidityClass> classes = MatrixQuery.LiquidityClasses;
 }
 
-<section class="page-head">
-    <h1>RWA × issuer matrix</h1>
-    <p class="lead">Which issuers tokenize which real-world assets on Solana, and which version you can actually trade.</p>
-</section>
+<header class="page-header">
+    <div class="page-header__main">
+        <h1 class="page-title">RWA × issuer matrix</h1>
+        <p class="lede">Which issuers tokenize which real-world assets on Solana, and which version you can actually trade.</p>
+    </div>
+    @await Component.InvokeAsync("DataFreshness")
+</header>
 
 @if (!Model.HasData)
 {
@@ -17,10 +20,12 @@
 }
 else
 {
-    <section class="card">
-        <form class="filters mx-filters" method="get" action="/matrix" data-matrix-filters>
-            <label class="mx-field">
-                <span class="muted">Asset type</span>
+    <section class="section" aria-labelledby="h-matrix">
+        <header class="section__head"><h2 class="section__title" id="h-matrix">RWAs by issuer</h2></header>
+        <div class="section__body">
+        <form class="filters" method="get" action="/matrix" role="search" aria-label="Filter the matrix" data-matrix-filters>
+            <label class="field">
+                <span class="field__label">Asset type</span>
                 <select class="input" name="@MatrixQuery.AssetTypeKey">
                     <option value="">All types</option>
                     @foreach (MatrixFilterOption option in Model.AssetTypes)
@@ -29,12 +34,12 @@ else
                     }
                 </select>
             </label>
-            <div class="mx-field">
-                <span class="muted" id="mx-issuers-label">Issuers</span>
+            <div class="field">
+                <span class="field__label" id="mx-issuers-label">Issuers</span>
                 <details class="mx-multi" data-matrix-deferred data-default-issuers="@(Model.UsesDefaultIssuers ? "true" : null)">
                     <summary class="input" aria-describedby="mx-issuers-label">@Model.IssuerSummary</summary>
                     <fieldset class="mx-menu" aria-labelledby="mx-issuers-label">
-                        <span class="mx-menu-head">
+                        <span class="mx-menu__head">
                             <a href="@Model.AllIssuersUrl">All</a>
                             <a href="@Model.DefaultIssuersUrl" title="Issuers with @MatrixPageModel.DefaultIssuerMinRwas or more RWAs on Solana">Default</a>
                         </span>
@@ -48,19 +53,18 @@ else
                     </fieldset>
                 </details>
             </div>
-            <label class="mx-check">
+            <label class="check">
                 <input type="checkbox" name="@MatrixQuery.MultiIssuerKey" value="true" checked="@filter.MultiIssuerOnly" />
                 <span>2+ issuers only</span>
             </label>
-            <fieldset class="mx-field mx-liq">
-                <legend class="muted">Liquidity</legend>
-                <span class="mx-chips">
+            <fieldset class="seg-filter">
+                <legend class="field__label">Liquidity</legend>
+                <span class="seg-filter__items">
                     @foreach (LiquidityClass c in classes)
                     {
-                        <label class="mx-chip" title="@LiquidityText.Definition(c)">
+                        <label class="seg-filter__item" title="@LiquidityText.Definition(c)">
                             <input type="checkbox" name="@MatrixQuery.LiquidityKey" value="@TokenCatalog.ClassKey(c)" checked="@Model.IsLiquiditySelected(c)" />
-                            <span class="mx-swatch mx-@LiquidityText.CssClass(c)" aria-hidden="true"></span>
-                            @LiquidityText.Label(c)
+                            <span><i class="seg-dot seg-dot--@LiquidityText.CssClass(c)" aria-hidden="true"></i>@LiquidityText.Label(c)</span>
                         </label>
                     }
                 </span>
@@ -71,8 +75,8 @@ else
             }
             @if (Model.IsFiltered)
             {
-                <span class="mx-actions">
-                    <a class="btn btn-ghost" href="/matrix">Clear</a>
+                <span class="actions">
+                    <a class="btn" href="/matrix">Clear</a>
                 </span>
             }
         </form>
@@ -113,7 +117,7 @@ else
                         @foreach (MatrixRow row in Model.Rows)
                         {
                             <tr id="@MatrixInsights.RowId(row.RwaId)">
-                                <th scope="row"><a href="/rwa/@Uri.EscapeDataString(row.RwaId)" title="@row.RwaName">@row.RwaName</a><span class="mx-sub">@DisplayFormat.Usd(row.ValueUsd) · @row.IssuerCount @(row.IssuerCount == 1 ? "issuer" : "issuers")</span></th>
+                                <th scope="row"><a href="/rwa/@Uri.EscapeDataString(row.RwaId)" title="@row.RwaName">@row.RwaName</a><span class="mx-sub"><span class="num">@DisplayFormat.Usd(row.ValueUsd)</span> · @row.IssuerCount @(row.IssuerCount == 1 ? "issuer" : "issuers")</span></th>
                                 @foreach (int c in Model.ColumnIndexes)
                                 {
                                     MatrixCell? cell = row.Cells[c];
@@ -123,10 +127,10 @@ else
                                     }
                                     else
                                     {
-                                        string cellClass = "mx-cell mx-" + LiquidityText.CssClass(cell.LiquidityClass);
+                                        string cellClass = "mx-cell mx-cell--" + LiquidityText.CssClass(cell.LiquidityClass);
                                         if (Model.IsDimmed(cell))
                                         {
-                                            cellClass += " mx-dim";
+                                            cellClass += " is-dimmed";
                                         }
                                         <td><a class="@cellClass" href="/token/@Uri.EscapeDataString(cell.Main.Mint)" title="@MatrixCellText.Tooltip(row, cell, matrix.Columns[c].IssuerName)">@if (row.IsMostLiquid(cell)) {<span class="mx-star" aria-hidden="true">★</span>}<span class="mx-ticker">@MatrixCellText.Label(cell)</span>@if (cell.TokenCount > 1) {<span class="mx-more">+@(cell.TokenCount - 1)</span>}</a></td>
                                     }
@@ -137,7 +141,7 @@ else
                 </table>
             </div>
             <div class="grid-footer">
-                <p class="list-count muted">
+                <p class="list-count">
                     @if (Model.HiddenRowCount > 0)
                     {
                         <text>The @DisplayFormat.Count(Model.Rows.Count) largest of @DisplayFormat.Count(matrix.Rows.Count) @rwaWord</text>
@@ -159,10 +163,11 @@ else
         <ul class="mx-legend" aria-label="Legend">
             <li>Colour: liquidity class of the token (filter above)</li>
             <li><span class="mx-star" aria-hidden="true">★</span> most liquid version of the RWA on Solana</li>
-            <li><span class="mx-swatch mx-swatch-none" aria-hidden="true"></span> No token from this issuer</li>
+            <li><span class="mx-swatch" aria-hidden="true"></span> No token from this issuer</li>
             <li><span class="mx-more">+n</span> more tokens from the same issuer</li>
             <li>Hover, focus or tap a cell for details</li>
         </ul>
+        </div>
     </section>
 }
 
