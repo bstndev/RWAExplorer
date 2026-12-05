@@ -22,13 +22,9 @@ public sealed class RwasController : Controller
         _logger = logger;
     }
 
-    /// <summary>
-    /// Every RWA tokenized on Solana; <c>?type=stock</c> keeps one asset type. RWAs without liquidity data are left
-    /// out unless <c>?nodata=true</c> asks for them.
-    /// </summary>
+    /// <summary>Every RWA tokenized on Solana; <c>?type=stock</c> keeps one asset type.</summary>
     [HttpGet("/rwas")]
-    public async Task<IActionResult> Index(
-        [FromQuery] string? type, [FromQuery(Name = NoDataVisibility.QueryKey)] string? nodata, CancellationToken ct)
+    public async Task<IActionResult> Index([FromQuery] string? type, CancellationToken ct)
     {
         IReadOnlyList<TokenStateRow> all = await _reader.LatestRowsAsync(ct);
         string? assetType = string.IsNullOrWhiteSpace(type) ? null : type.Trim();
@@ -53,28 +49,7 @@ public sealed class RwasController : Controller
                 TokenCatalog.MedianChange24hPct(versions), TokenCatalog.BestClass(versions)));
         }
 
-        bool showNoData = NoDataVisibility.IsShown(nodata);
-        int hiddenCount = 0;
-        if (!showNoData)
-        {
-            var withData = new List<RwaListItem>();
-            foreach (RwaListItem item in items)
-            {
-                if (item.BestClass == LiquidityClass.NoData)
-                {
-                    hiddenCount++;
-                }
-                else
-                {
-                    withData.Add(item);
-                }
-            }
-
-            items = withData;
-        }
-
-        return View(new RwaListModel(
-            items, assetType, CatalogPresenter.AssetTypeOptions(all), hiddenCount, NoDataVisibility.ShowMoreUrl(Request), showNoData));
+        return View(new RwaListModel(items, assetType, CatalogPresenter.AssetTypeOptions(all)));
     }
 
     /// <summary>One RWA: its Solana versions side by side, with their ±2 % depth.</summary>

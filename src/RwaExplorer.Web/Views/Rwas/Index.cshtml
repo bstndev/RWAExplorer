@@ -18,17 +18,13 @@
             }
         </select>
         <input class="input filters-search" type="search" placeholder="Filter RWAs…" data-filter-for="rwas" aria-label="Filter RWAs" />
-        @if (Model.ShowNoData)
-        {
-            <input type="hidden" name="@NoDataVisibility.QueryKey" value="true" />
-        }
         @if (Model.AssetType != null)
         {
             <a class="btn btn-ghost" href="/rwas">Clear filter</a>
         }
     </form>
 
-    @if (Model.Items.Count == 0 && Model.HiddenCount == 0)
+    @if (Model.Items.Count == 0)
     {
         <partial name="_EmptyState" model="@(new EmptyStateModel("No RWA matches this filter.", "Show all RWAs", "/rwas"))" />
     }
@@ -67,12 +63,7 @@
             </table>
         </div>
         <div class="grid-footer">
-            <p class="list-count muted"><span data-count-for="rwas" data-noun="RWAs">@DisplayFormat.Count(Model.Items.Count) @(Model.Items.Count == 1 ? "RWA" : "RWAs")</span>
-                @if (Model.HiddenCount > 0)
-                {
-                    <text>· </text><a href="@Model.ShowMoreUrl" title="@DisplayFormat.Count(Model.HiddenCount) more without liquidity data">Show more</a>
-                }
-            </p>
+            <p class="list-count muted"><span data-count-for="rwas" data-noun="RWAs">@DisplayFormat.Count(Model.Items.Count) @(Model.Items.Count == 1 ? "RWA" : "RWAs")</span></p>
             <p class="attribution">Value: verified versions only. 24h: median price change of the versions. Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
         </div>
     }

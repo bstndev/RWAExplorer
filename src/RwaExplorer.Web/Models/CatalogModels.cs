@@ -14,9 +14,6 @@ public sealed record TokenTableModel(IReadOnlyList<TokenStateRow> Rows, string T
 /// <summary>/tokens</summary>
 /// <param name="TotalCount">Tokens before filtering.</param>
 /// <param name="RwaName">Name of the RWA filtered on, when there is one.</param>
-/// <param name="HiddenCount">Tokens without liquidity data left out of <paramref name="Rows"/>.</param>
-/// <param name="ShowMoreUrl">The same list with those tokens included.</param>
-/// <param name="ShowNoData">True when the list already includes them because the query string asked for it.</param>
 public sealed record TokenListModel(
     TokenListFilter Filter,
     IReadOnlyList<TokenStateRow> Rows,
@@ -24,10 +21,7 @@ public sealed record TokenListModel(
     IReadOnlyList<FilterOption> Issuers,
     IReadOnlyList<FilterOption> AssetTypes,
     IReadOnlyList<FilterOption> Classes,
-    string? RwaName,
-    int HiddenCount,
-    string ShowMoreUrl,
-    bool ShowNoData);
+    string? RwaName);
 
 /// <summary>A price or value series of a chart: one point per stored snapshot (x in Unix milliseconds).</summary>
 public sealed record ChartSeries(string Label, IReadOnlyList<ChartPoint> Points);
@@ -68,16 +62,10 @@ public sealed record RwaListItem(
     LiquidityClass BestClass);
 
 /// <summary>/rwas</summary>
-/// <param name="HiddenCount">RWAs without liquidity data left out of <paramref name="Items"/>.</param>
-/// <param name="ShowMoreUrl">The same list with those RWAs included.</param>
-/// <param name="ShowNoData">True when the list already includes them because the query string asked for it.</param>
 public sealed record RwaListModel(
     IReadOnlyList<RwaListItem> Items,
     string? AssetType,
-    IReadOnlyList<FilterOption> AssetTypes,
-    int HiddenCount,
-    string ShowMoreUrl,
-    bool ShowNoData);
+    IReadOnlyList<FilterOption> AssetTypes);
 
 /// <summary>/rwa/{id}</summary>
 /// <param name="Aggregate">Totals of the RWA's Solana tokens; null when it has none.</param>
@@ -98,17 +86,11 @@ public sealed record IssuerListItem(string IssuerId, string Name, bool IsKnown, 
 public sealed record IssuerListModel(IReadOnlyList<IssuerListItem> Items);
 
 /// <summary>/issuer/{id}</summary>
-/// <param name="Rows">Every token of the issuer (the class breakdown counts them all).</param>
-/// <param name="TableRows">The tokens listed in the table: those with liquidity data, unless the query string asks for all.</param>
-/// <param name="HiddenCount">Tokens without liquidity data left out of <paramref name="TableRows"/>.</param>
-/// <param name="ShowMoreUrl">The same page with those tokens included.</param>
+/// <param name="Rows">Every token of the issuer: the table lists them all and the class breakdown counts them.</param>
 public sealed record IssuerDetailModel(
     Issuer Issuer,
     MarketAggregate? Aggregate,
     IReadOnlyList<TokenStateRow> Rows,
-    IReadOnlyList<TokenStateRow> TableRows,
-    int HiddenCount,
-    string ShowMoreUrl,
     IReadOnlyList<MarketAggregate> ByAssetType);
 
 /// <summary>/about</summary>

@@ -28,13 +28,12 @@ public sealed class TokensController : Controller
     /// <summary>
     /// Every Solana token, filtered by the query string so other pages can link to a subset:
     /// <c>/tokens?issuer=…&amp;rwa=…&amp;type=…&amp;class=tradable|thin|illiquid|nodata&amp;q=…</c>.
-    /// Tokens without liquidity data are left out unless <c>class=nodata</c> or <c>nodata=true</c> asks for them.
     /// Database only.
     /// </summary>
     [HttpGet("/tokens")]
     public async Task<IActionResult> Index(
         [FromQuery] string? issuer, [FromQuery] string? rwa, [FromQuery] string? type, [FromQuery(Name = "class")] string? liquidityClass,
-        [FromQuery] string? q, [FromQuery(Name = NoDataVisibility.QueryKey)] string? nodata, CancellationToken ct)
+        [FromQuery] string? q, CancellationToken ct)
     {
         IReadOnlyList<TokenStateRow> all = await _reader.LatestRowsAsync(ct);
         var filter = new TokenListFilter
@@ -47,12 +46,6 @@ public sealed class TokensController : Controller
         };
 
         IReadOnlyList<TokenStateRow> rows = TokenCatalog.Filter(all, filter);
-        bool showNoData = NoDataVisibility.IsShown(nodata);
-        int hiddenCount = 0;
-        if (filter.LiquidityClass == null && !showNoData)
-        {
-            rows = NoDataVisibility.Hide(rows, out hiddenCount);
-        }
 
         string? rwaName = null;
         if (filter.RwaId != null)
@@ -71,10 +64,7 @@ public sealed class TokensController : Controller
             CatalogPresenter.IssuerOptions(all),
             CatalogPresenter.AssetTypeOptions(all),
             CatalogPresenter.ClassOptions(all),
-            rwaName,
-            hiddenCount,
-            NoDataVisibility.ShowMoreUrl(Request),
-            showNoData);
+            rwaName);
         return View(model);
     }
 

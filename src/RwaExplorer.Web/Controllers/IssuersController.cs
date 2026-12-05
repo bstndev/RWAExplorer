@@ -48,7 +48,7 @@ public sealed class IssuersController : Controller
     }
 
     [HttpGet("/issuer/{id}")]
-    public async Task<IActionResult> Detail(string id, [FromQuery(Name = NoDataVisibility.QueryKey)] string? nodata, CancellationToken ct)
+    public async Task<IActionResult> Detail(string id, CancellationToken ct)
     {
         Issuer? issuer = await _reader.FindIssuerAsync(id, ct);
         if (issuer == null)
@@ -70,13 +70,6 @@ public sealed class IssuersController : Controller
             byAssetType = summary.ByAssetType;
         }
 
-        IReadOnlyList<TokenStateRow> tableRows = rows;
-        int hiddenCount = 0;
-        if (!NoDataVisibility.IsShown(nodata))
-        {
-            tableRows = NoDataVisibility.Hide(rows, out hiddenCount);
-        }
-
-        return View(new IssuerDetailModel(issuer, aggregate, rows, tableRows, hiddenCount, NoDataVisibility.ShowMoreUrl(Request), byAssetType));
+        return View(new IssuerDetailModel(issuer, aggregate, rows, byAssetType));
     }
 }

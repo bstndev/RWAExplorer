@@ -87,14 +87,9 @@ else
             <h2>Tokens</h2>
             <input class="input" type="search" placeholder="Filter…" data-filter-for="issuer-tokens" aria-label="Filter tokens" />
         </div>
-        <partial name="_TokenTable" model="@(new TokenTableModel(Model.TableRows, "issuer-tokens", false))" />
+        <partial name="_TokenTable" model="@(new TokenTableModel(Model.Rows, "issuer-tokens", false))" />
         <div class="grid-footer">
-            <p class="list-count muted"><span data-count-for="issuer-tokens" data-noun="tokens">@DisplayFormat.Count(Model.TableRows.Count) @(Model.TableRows.Count == 1 ? "token" : "tokens")</span>
-                @if (Model.HiddenCount > 0)
-                {
-                    <text>· </text><a href="@Model.ShowMoreUrl" title="@DisplayFormat.Count(Model.HiddenCount) more without liquidity data">Show more</a>
-                }
-            </p>
+            <p class="list-count muted"><span data-count-for="issuer-tokens" data-noun="tokens">@DisplayFormat.Count(Model.Rows.Count) @(Model.Rows.Count == 1 ? "token" : "tokens")</span></p>
             <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
         </div>
     </section>
