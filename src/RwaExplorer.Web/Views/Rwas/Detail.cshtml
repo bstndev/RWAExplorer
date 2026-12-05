@@ -122,7 +122,7 @@ else
         <h2>Market depth (±2%) by version</h2>
         @if (depths.Count == 0)
         {
-            <p class="muted">Depth: n/a. No depth has been fetched for the versions of this RWA yet.</p>
+            <p class="muted">Depth: n/a. @CatalogPresenter.MissingDepthReason(Model.Comparison.Versions, Model.DepthMinLiquidityUsd)</p>
         }
         else
         {

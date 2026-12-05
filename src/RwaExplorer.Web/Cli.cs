@@ -1,4 +1,5 @@
 using System.Globalization;
+using RwaExplorer.Infrastructure.Depth;
 using RwaExplorer.Infrastructure.Persistence;
 using RwaExplorer.Infrastructure.Sync;
 
@@ -8,6 +9,7 @@ namespace RwaExplorer.Web;
 /// Command-line mode: runs a task and exits, without starting the web server.
 /// <code>
 /// dotnet run --project src/RwaExplorer.Web -- sync catalog|market|all
+/// dotnet run --project src/RwaExplorer.Web -- sync depth
 /// dotnet run --project src/RwaExplorer.Web -- seed export [--out seed/rwaexplorer.seed.db]
 /// </code>
 /// </summary>
@@ -50,6 +52,11 @@ internal static class Cli
     private static async Task<int> SyncAsync(IServiceProvider services, string[] rest)
     {
         string target = rest.FirstOrDefault() ?? "all";
+        if (target == "depth")
+        {
+            return await SyncDepthAsync(services);
+        }
+
         IReadOnlyList<string> jobs;
         if (target == "all")
         {
@@ -75,6 +82,51 @@ internal static class Cli
         }
 
         return exitCode;
+    }
+
+    /// <summary>
+    /// Fetches the ±2 % depth of every RWA with DEX liquidity, so that the shipped database holds it. Depth is not a
+    /// sync job (pages refresh it on demand), so <c>sync all</c> leaves it out. Needs a paid plan; works with the
+    /// scheduler off. Depth younger than its maximum age is kept, so a rerun only fetches what is missing or old.
+    /// </summary>
+    private static async Task<int> SyncDepthAsync(IServiceProvider services)
+    {
+        DepthService depth = services.GetRequiredService<DepthService>();
+        IReadOnlyList<string> rwaIds = await depth.GetLiquidRwaIdsAsync(CancellationToken.None);
+        Console.WriteLine($"→ depth… {rwaIds.Count} RWAs with DEX liquidity");
+
+        var counts = new Dictionary<DepthRefreshOutcome, int>();
+        foreach (DepthRefreshOutcome value in Enum.GetValues<DepthRefreshOutcome>())
+        {
+            counts[value] = 0;
+        }
+
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        foreach (string rwaId in rwaIds)
+        {
+            DepthRefreshOutcome outcome = await depth.RefreshAsync(rwaId, CancellationToken.None);
+            counts[outcome]++;
+            if (outcome == DepthRefreshOutcome.Failed)
+            {
+                Console.WriteLine($"  {rwaId}: failed");
+            }
+        }
+
+        Console.WriteLine(
+            $"  {counts[DepthRefreshOutcome.Refreshed]} refreshed, {counts[DepthRefreshOutcome.Fresh]} already fresh, "
+            + $"{counts[DepthRefreshOutcome.Skipped]} skipped, {counts[DepthRefreshOutcome.Failed]} failed, "
+            + $"{started.Elapsed.TotalSeconds:0.0} s.");
+        if (rwaIds.Count > 0 && counts[DepthRefreshOutcome.Skipped] == rwaIds.Count)
+        {
+            Console.WriteLine("  Nothing fetched: depth needs CoinGecko__Plan=Pro and an API key.");
+        }
+
+        if (counts[DepthRefreshOutcome.Failed] > 0)
+        {
+            return 1;
+        }
+
+        return 0;
     }
 
     private static async Task<int> ExportSeedAsync(IServiceProvider services, string[] rest, string seedPath)
@@ -107,6 +159,7 @@ internal static class Cli
         Console.Error.WriteLine("""
             Usage:
               sync [catalog|market|all]             Run sync jobs now (default: all), then exit.
+              sync depth                           Fetch the ±2% depth of the RWAs with DEX liquidity (paid plan).
               seed export [--out <path>]           Export the pre-filled database shipped with the app.
             """);
         return 2;

@@ -99,7 +99,7 @@ public sealed class RwasController : Controller
             }
         }
 
-        var model = new RwaDetailModel(rwa, aggregate, comparison, TokenCatalog.MedianChange24hPct(versions), depths, series);
+        var model = new RwaDetailModel(rwa, aggregate, comparison, TokenCatalog.MedianChange24hPct(versions), depths, series, _depth.MinLiquidityUsd);
         return View(model);
     }
 }

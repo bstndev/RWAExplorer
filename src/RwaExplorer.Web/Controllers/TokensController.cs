@@ -106,7 +106,7 @@ public sealed class TokensController : Controller
         TokenDepth? depth = await _depth.GetForTokenAsync(token.Id, ct);
         TokenPoolsResult pools = await _pools.GetAsync(token.Address, ct);
 
-        return View(new TokenDetailModel(token, state, versions, points, depth, pools));
+        return View(new TokenDetailModel(token, state, versions, points, depth, pools, _depth.MinLiquidityUsd));
     }
 
     private static string? Blank(string? value)

@@ -32,13 +32,15 @@ public sealed record ChartPoint(long X, double? Y);
 /// <param name="State">Latest snapshot; null when the market sync has not seen the token yet.</param>
 /// <param name="Versions">Every Solana version of the same RWA, this one included.</param>
 /// <param name="Depth">Stored ±2 % depth; null when never fetched.</param>
+/// <param name="DepthMinLiquidityUsd">DEX liquidity under which an RWA's depth is not fetched (0: no threshold).</param>
 public sealed record TokenDetailModel(
     Token Token,
     TokenStateRow? State,
     RwaVersionComparison Versions,
     IReadOnlyList<TokenHistoryPoint> History,
     TokenDepth? Depth,
-    TokenPoolsResult Pools);
+    TokenPoolsResult Pools,
+    double DepthMinLiquidityUsd);
 
 /// <summary>A row of /rwas.</summary>
 /// <param name="Change24hPct">Median 24-hour price change of the versions, in percent.</param>
@@ -59,13 +61,15 @@ public sealed record RwaListModel(IReadOnlyList<RwaListItem> Items, string? Asse
 /// <param name="Aggregate">Totals of the RWA's Solana tokens; null when it has none.</param>
 /// <param name="Depths">Stored depth by token id; a token without entry was never fetched.</param>
 /// <param name="PriceHistory">One series per version that has at least one price.</param>
+/// <param name="DepthMinLiquidityUsd">DEX liquidity under which an RWA's depth is not fetched (0: no threshold).</param>
 public sealed record RwaDetailModel(
     Rwa Rwa,
     MarketAggregate? Aggregate,
     RwaVersionComparison Comparison,
     double? Change24hPct,
     IReadOnlyDictionary<int, TokenDepth> Depths,
-    IReadOnlyList<ChartSeries> PriceHistory);
+    IReadOnlyList<ChartSeries> PriceHistory,
+    double DepthMinLiquidityUsd);
 
 /// <summary>A row of /issuers.</summary>
 public sealed record IssuerListItem(string IssuerId, string Name, bool IsKnown, MarketAggregate Aggregate);

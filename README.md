@@ -39,7 +39,13 @@ export COINGECKO_HACKATHON_PLAN=Demo             # or Pro for any paid plan
 
 # one-off refresh from the command line (the web server is not started)
 dotnet run --project src/RwaExplorer.Web -- sync all          # or: sync catalog | market
+dotnet run --project src/RwaExplorer.Web -- sync depth        # ±2% depth, paid plan only
 ```
+
+**Market depth** (cost to move the price by ±2%) is not a scheduled job. `sync depth` fetches it for every RWA
+with at least one Solana token holding $5k of DEX liquidity (`Depth__MinLiquidityUsd`), with 1 or 2 calls per RWA
+(about 100 RWAs). Thinner RWAs show "n/a": the cost of a 2% move means nothing there. With the scheduler on, an RWA
+or token page also refreshes its depth in the background when it is more than 60 min old.
 
 | Job | Fetches | Interval when scheduled | Cost |
 |---|---|---|---|

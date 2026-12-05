@@ -25,6 +25,28 @@ public sealed class DepthOptions
 
     /// <summary>After a failed refresh of an RWA, wait this long before calling the API again for it.</summary>
     public int FailureBackoffMinutes { get; set; } = 15;
+
+    /// <summary>
+    /// Depth is fetched only for an RWA with at least one Solana token whose latest DEX liquidity reaches this
+    /// amount: below it, the cost to move the price is noise. 0 turns the filter off.
+    /// </summary>
+    public double MinLiquidityUsd { get; set; } = LiquidityThresholds.Default.ThinMinLiquidityUsd;
+}
+
+/// <summary>What a depth refresh of one RWA did.</summary>
+public enum DepthRefreshOutcome
+{
+    /// <summary>New depth was stored.</summary>
+    Refreshed,
+
+    /// <summary>The stored depth is recent enough: no call.</summary>
+    Fresh,
+
+    /// <summary>No call: no Solana token, DEX liquidity under the threshold, no paid plan or failure backoff.</summary>
+    Skipped,
+
+    /// <summary>The call failed: the previous depth is kept.</summary>
+    Failed,
 }
 
 /// <summary>
@@ -34,6 +56,10 @@ public sealed class DepthOptions
 /// for <see cref="RefreshIfStaleAsync"/>, which calls <c>/rwas/{id}/tickers</c> only when the stored state is
 /// missing or older than <see cref="DepthOptions.MaxAgeMinutes"/>, and only when sync is enabled (the shipped
 /// database already holds the last depth, so the app runs without any API key).
+/// </para>
+/// <para>
+/// Only RWAs with DEX liquidity (<see cref="DepthOptions.MinLiquidityUsd"/>) are fetched; the command line
+/// (<c>sync depth</c>) fills them all through <see cref="RefreshAsync"/> before the shipped database is exported.
 /// </para>
 /// Singleton: it holds one lock per RWA, so concurrent page views of the same RWA trigger a single fetch.
 /// </summary>
@@ -91,17 +117,68 @@ public sealed class DepthService : IDisposable
             .ConfigureAwait(false);
     }
 
+    /// <summary>DEX liquidity an RWA needs (on one of its Solana tokens) for its depth to be fetched; 0 when off.</summary>
+    public double MinLiquidityUsd
+    {
+        get { return _options.Value.MinLiquidityUsd; }
+    }
+
     /// <summary>
-    /// Refreshes the depth of the RWA's Solana tokens when sync is enabled and the stored state is missing or too
-    /// old. On failure the previous state is kept and the RWA is not retried before the backoff.
+    /// Ids of the RWAs whose depth is worth fetching: at least one Solana token whose latest snapshot has a DEX
+    /// liquidity of <see cref="DepthOptions.MinLiquidityUsd"/> or more. Every RWA with a Solana token when the
+    /// threshold is 0.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> GetLiquidRwaIdsAsync(CancellationToken ct = default)
+    {
+        using IServiceScope scope = _scopes.CreateScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        double min = _options.Value.MinLiquidityUsd;
+        if (min <= 0)
+        {
+            return await db.Tokens.AsNoTracking()
+                .Where(t => t.Chain == Chains.Solana)
+                .Select(t => t.RwaId)
+                .Distinct()
+                .OrderBy(id => id)
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+        }
+
+        return await LiquidSnapshots(db, min)
+            .Select(s => s.Token!.RwaId)
+            .Distinct()
+            .OrderBy(id => id)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Refreshes the depth of the RWA's Solana tokens when sync is enabled (page views). See <see cref="RefreshAsync"/>.
     /// </summary>
     /// <returns>True when new depth was stored.</returns>
     public async Task<bool> RefreshIfStaleAsync(string rwaId, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rwaId);
-        if (!_syncOptions.Value.Enabled || InFailureBackoff(rwaId))
+        if (!_syncOptions.Value.Enabled)
         {
             return false;
+        }
+
+        DepthRefreshOutcome outcome = await RefreshAsync(rwaId, ct).ConfigureAwait(false);
+        return outcome == DepthRefreshOutcome.Refreshed;
+    }
+
+    /// <summary>
+    /// Refreshes the depth of the RWA's Solana tokens when the stored state is missing or too old and the RWA is
+    /// liquid enough, whatever the sync setting (the command line uses it to fill the shipped database). On failure
+    /// the previous state is kept and the RWA is not retried before the backoff.
+    /// </summary>
+    public async Task<DepthRefreshOutcome> RefreshAsync(string rwaId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rwaId);
+        if (InFailureBackoff(rwaId))
+        {
+            return DepthRefreshOutcome.Skipped;
         }
 
         SemaphoreSlim gate = _locks.GetOrAdd(rwaId, id => new SemaphoreSlim(1, 1));
@@ -111,7 +188,7 @@ public sealed class DepthService : IDisposable
             // A concurrent caller may have refreshed (or failed) while this one was waiting: everything is re-read.
             if (InFailureBackoff(rwaId))
             {
-                return false;
+                return DepthRefreshOutcome.Skipped;
             }
 
             return await RefreshLockedAsync(rwaId, ct).ConfigureAwait(false);
@@ -130,7 +207,7 @@ public sealed class DepthService : IDisposable
         }
     }
 
-    private async Task<bool> RefreshLockedAsync(string rwaId, CancellationToken ct)
+    private async Task<DepthRefreshOutcome> RefreshLockedAsync(string rwaId, CancellationToken ct)
     {
         using IServiceScope scope = _scopes.CreateScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -143,7 +220,20 @@ public sealed class DepthService : IDisposable
             .ConfigureAwait(false);
         if (tokens.Count == 0)
         {
-            return false;
+            return DepthRefreshOutcome.Skipped;
+        }
+
+        double min = _options.Value.MinLiquidityUsd;
+        if (min > 0)
+        {
+            bool liquid = await LiquidSnapshots(db, min)
+                .AnyAsync(s => s.Token!.RwaId == rwaId, ct)
+                .ConfigureAwait(false);
+            if (!liquid)
+            {
+                // Too thin for the depth to mean anything: no call.
+                return DepthRefreshOutcome.Skipped;
+            }
         }
 
         List<int> tokenIds = tokens.Select(t => t.Id).ToList();
@@ -155,14 +245,14 @@ public sealed class DepthService : IDisposable
         DateTime now = _time.GetUtcNow().UtcDateTime;
         if (!IsStale(fetchedAt, tokens.Count, now))
         {
-            return false;
+            return DepthRefreshOutcome.Fresh;
         }
 
         ICoinGeckoClient client = scope.ServiceProvider.GetRequiredService<ICoinGeckoClient>();
         if (client.Plan != CoinGeckoPlan.Pro)
         {
             // Tickers with depth need a paid plan: keep whatever the database holds.
-            return false;
+            return DepthRefreshOutcome.Skipped;
         }
 
         try
@@ -171,7 +261,7 @@ public sealed class DepthService : IDisposable
             if (tickers == null)
             {
                 RecordFailure(rwaId, "RWA unknown to CoinGecko");
-                return false;
+                return DepthRefreshOutcome.Failed;
             }
 
             List<DepthTokenInput> inputs = tokens.Select(t => new DepthTokenInput(t.Id, t.Address)).ToList();
@@ -182,7 +272,7 @@ public sealed class DepthService : IDisposable
             _logger.LogInformation(
                 "Depth: {Rwa} refreshed from {Tickers} tickers, {Pools} Solana pools for {Tokens} tokens.",
                 rwaId, tickers.Count, results.Sum(r => r.PoolCount), results.Count);
-            return true;
+            return DepthRefreshOutcome.Refreshed;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -192,8 +282,17 @@ public sealed class DepthService : IDisposable
         {
             // Plan restriction, HTTP or database error: the page keeps showing the previous depth.
             RecordFailure(rwaId, ex.Message);
-            return false;
+            return DepthRefreshOutcome.Failed;
         }
+    }
+
+    /// <summary>Latest snapshot of each Solana token, when its DEX liquidity reaches <paramref name="minLiquidityUsd"/>.</summary>
+    private static IQueryable<TokenSnapshot> LiquidSnapshots(AppDbContext db, double minLiquidityUsd)
+    {
+        return db.TokenSnapshots.AsNoTracking()
+            .Where(s => s.Token!.Chain == Chains.Solana
+                && s.AtUtc == db.TokenSnapshots.Where(x => x.TokenId == s.TokenId).Max(x => x.AtUtc)
+                && s.LiquidityUsd >= minLiquidityUsd);
     }
 
     /// <summary>Replaces the depth rows of these tokens (and their pools) in one transaction.</summary>

@@ -17,6 +17,7 @@ public sealed class DepthServiceTests : IAsyncLifetime
     private const string NvdaxMint = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
     private const string BackpackNvdaMint = "NVDAVuiB7hwd3m5Wa1JuHNovPaPG6BH1QNztbKFxNjv";
     private const string OndoNvdaMint = "gEGtLTPNQ7jcg25zTetkbmF7teoDLcrfTnQfmn2ondo";
+    private const string ThinMint = "ThinMint1111111111111111111111111111111111";
 
     private readonly ManualTimeProvider _time = new ManualTimeProvider(new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero));
     private readonly FakeCoinGeckoClient _client = new FakeCoinGeckoClient();
@@ -49,6 +50,19 @@ public sealed class DepthServiceTests : IAsyncLifetime
         db.Tokens.Add(NewToken("nvidia", Chains.Solana, OndoNvdaMint));
         db.Tokens.Add(NewToken("nvidia", "ethereum", "0x2d1f7226bd1f780af6b9a49dcc0ae00e8df4bdee"));
         db.Tokens.Add(NewToken("apple", "ethereum", "0x9d275685dc284c8eb1c79f6aba7a63dc75ec890a"));
+        db.Rwas.Add(new Rwa { Id = "thin", Name = "Thin", Symbol = "THIN" });
+        db.Tokens.Add(NewToken("thin", Chains.Solana, ThinMint));
+        await db.SaveChangesAsync();
+
+        // nvidia: one version over the $5k liquidity threshold. thin: liquid a day ago, not any more.
+        DateTime now = _time.Now.UtcDateTime;
+        int nvdax = (await db.Tokens.SingleAsync(t => t.Address == NvdaxMint)).Id;
+        int backpack = (await db.Tokens.SingleAsync(t => t.Address == BackpackNvdaMint)).Id;
+        int thin = (await db.Tokens.SingleAsync(t => t.Address == ThinMint)).Id;
+        db.TokenSnapshots.Add(new TokenSnapshot { TokenId = nvdax, AtUtc = now, LiquidityUsd = 80_000 });
+        db.TokenSnapshots.Add(new TokenSnapshot { TokenId = backpack, AtUtc = now, LiquidityUsd = 1_000 });
+        db.TokenSnapshots.Add(new TokenSnapshot { TokenId = thin, AtUtc = now.AddDays(-1), LiquidityUsd = 10_000 });
+        db.TokenSnapshots.Add(new TokenSnapshot { TokenId = thin, AtUtc = now, LiquidityUsd = 4_999 });
         await db.SaveChangesAsync();
     }
 
@@ -63,13 +77,13 @@ public sealed class DepthServiceTests : IAsyncLifetime
         return new Token { RwaId = rwaId, Chain = chain, Address = address };
     }
 
-    private DepthService NewService(bool syncEnabled = true)
+    private DepthService NewService(bool syncEnabled = true, double minLiquidityUsd = 5_000)
     {
         return new DepthService(
             _services.GetRequiredService<IServiceScopeFactory>(),
             _time,
             Options.Create(new SyncOptions { Enabled = syncEnabled }),
-            Options.Create(new DepthOptions { MaxAgeMinutes = 60, FailureBackoffMinutes = 15 }),
+            Options.Create(new DepthOptions { MaxAgeMinutes = 60, FailureBackoffMinutes = 15, MinLiquidityUsd = minLiquidityUsd }),
             NullLogger<DepthService>.Instance);
     }
 
@@ -145,6 +159,45 @@ public sealed class DepthServiceTests : IAsyncLifetime
 
         Assert.False(await service.RefreshIfStaleAsync("nvidia"));
         Assert.False(demo.Calls.ContainsKey("tickers"));
+    }
+
+    [Fact]
+    public async Task An_rwa_under_the_liquidity_threshold_makes_no_call()
+    {
+        using DepthService service = NewService();
+
+        Assert.False(await service.RefreshIfStaleAsync("thin"));
+        Assert.Equal(DepthRefreshOutcome.Skipped, await service.RefreshAsync("thin"));
+        Assert.Empty(_pagesRequested);
+    }
+
+    [Fact]
+    public async Task Without_threshold_an_illiquid_rwa_is_fetched()
+    {
+        using DepthService service = NewService(minLiquidityUsd: 0);
+
+        Assert.True(await service.RefreshIfStaleAsync("thin"));
+        Assert.Equal(new List<int> { 1, 2 }, _pagesRequested);
+    }
+
+    [Fact]
+    public async Task Command_line_refresh_calls_the_api_even_with_sync_disabled()
+    {
+        using DepthService service = NewService(syncEnabled: false);
+
+        Assert.Equal(DepthRefreshOutcome.Refreshed, await service.RefreshAsync("nvidia"));
+        Assert.Equal(3, (await service.GetAsync("nvidia")).Count);
+        Assert.Equal(DepthRefreshOutcome.Fresh, await service.RefreshAsync("nvidia"));
+    }
+
+    [Fact]
+    public async Task Liquid_rwas_are_judged_on_the_latest_snapshot_of_each_token()
+    {
+        using DepthService service = NewService();
+        Assert.Equal(new List<string> { "nvidia" }, await service.GetLiquidRwaIdsAsync());
+
+        using DepthService unfiltered = NewService(minLiquidityUsd: 0);
+        Assert.Equal(new List<string> { "nvidia", "thin" }, await unfiltered.GetLiquidRwaIdsAsync());
     }
 
     [Fact]

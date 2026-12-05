@@ -13,6 +13,7 @@
     RwaVersion? me = Model.Versions.Versions.FirstOrDefault(v => v.Token.TokenId == token.Id);
     List<RwaVersion> others = Model.Versions.Versions.Where(v => v.Token.TokenId != token.Id).ToList();
     TokenDepth? depth = Model.Depth;
+    string missingDepthReason = CatalogPresenter.MissingDepthReason(Model.Versions.Versions, Model.DepthMinLiquidityUsd);
 }
 
 <section class="page-head">
@@ -57,6 +58,10 @@ else
 
     string depthValue = DisplayFormat.NotAvailable;
     string depthHint = "No depth data yet";
+    if (CatalogPresenter.TooThinForDepth(Model.Versions.Versions, Model.DepthMinLiquidityUsd))
+    {
+        depthHint = "DEX liquidity too thin";
+    }
     if (depth != null)
     {
         depthValue = DisplayFormat.Usd(depth.CostToMoveUp2PctUsd) + " / " + DisplayFormat.Usd(depth.CostToMoveDown2PctUsd);
@@ -137,7 +142,7 @@ else
     <h2>Market depth (±2%)</h2>
     @if (depth == null)
     {
-        <p class="muted">Depth: n/a. No depth has been fetched for this token yet.</p>
+        <p class="muted">Depth: n/a. @missingDepthReason</p>
     }
     else
     {

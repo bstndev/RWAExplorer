@@ -137,4 +137,30 @@ public static class CatalogPresenter
 
         return issuerName;
     }
+
+    /// <summary>
+    /// Why an RWA without stored depth shows "n/a": none of its Solana versions has the DEX liquidity the depth needs
+    /// (so it is never fetched), or it simply has not been fetched yet.
+    /// </summary>
+    public static string MissingDepthReason(IEnumerable<RwaVersion> versions, double minLiquidityUsd)
+    {
+        if (!TooThinForDepth(versions, minLiquidityUsd))
+        {
+            return "No depth has been fetched yet.";
+        }
+
+        return "No Solana version has " + DisplayFormat.UsdRound(minLiquidityUsd)
+            + " of DEX liquidity: too thin for the cost of a 2% move to mean anything.";
+    }
+
+    /// <summary>True when no Solana version of the RWA reaches the DEX liquidity its depth is fetched for.</summary>
+    public static bool TooThinForDepth(IEnumerable<RwaVersion> versions, double minLiquidityUsd)
+    {
+        if (minLiquidityUsd <= 0)
+        {
+            return false;
+        }
+
+        return !versions.Any(v => (v.Token.UsableLiquidityUsd ?? 0) >= minLiquidityUsd);
+    }
 }
