@@ -53,6 +53,8 @@ or token page also refreshes its depth in the background when it is more than 60
 | `market` | Onchain supply, price, liquidity, volume + CoinGecko reference prices → valuation & liquidity class | 1 h | 1 per 50 mints + 1 per 250 coins (~36 for the ~1,400 Solana tokens) |
 
 The periodic scheduler is **off by default**. Turn it on with `Sync__Enabled=true` (the live instance does).
+On a development machine, a user secret keeps the setting out of the repository and away from other projects:
+`dotnet user-secrets set Sync:Enabled true --project src/RwaExplorer.Web` (read in the Development environment only).
 Each job records its last success and only runs when due, so restarts cost no API call.
 `GET /health` shows the database, the jobs' last runs and their API usage.
 
