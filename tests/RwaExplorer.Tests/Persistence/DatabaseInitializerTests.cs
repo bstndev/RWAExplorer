@@ -122,60 +122,6 @@ public sealed class DatabaseInitializerTests : IDisposable
     }
 
     [Fact]
-    public async Task Migrating_from_the_previous_version_keeps_the_data_and_takes_a_backup_first()
-    {
-        DateTime at = new DateTime(2026, 12, 4, 8, 0, 0, DateTimeKind.Utc);
-
-        // Database as the previous version left it: schema at DropDailyMetrics, with data.
-        await using (AppDbContext db = NewContext())
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(DatabasePath)!);
-            await db.GetService<IMigrator>().MigrateAsync("DropDailyMetrics");
-            db.Issuers.Add(new Issuer { Id = "xstocks-ecosystem", Name = "xStocks" });
-            db.Rwas.Add(new Rwa { Id = "nvidia", Name = "NVIDIA", Symbol = "NVDA", AssetType = "stock" });
-            await db.SaveChangesAsync();
-            var token = new Token { RwaId = "nvidia", IssuerId = "xstocks-ecosystem", Chain = Chains.Solana, Address = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh" };
-            db.Tokens.Add(token);
-            await db.SaveChangesAsync();
-            db.TokenSnapshots.Add(new TokenSnapshot { TokenId = token.Id, AtUtc = at, OnchainPriceUsd = 180, ValueStatus = ValueStatus.Ok });
-            await db.SaveChangesAsync();
-
-            // Depth rows in the old history shape (several per token): replaced by the "latest state" table.
-            await db.Database.ExecuteSqlRawAsync(
-                "INSERT INTO TokenDepths (TokenId, AtUtc, CostToMoveUp2PctUsd) VALUES ({0}, '2026-12-04 07:00:00', 10), ({0}, '2026-12-04 08:00:00', 20);",
-                token.Id);
-        }
-
-        SqliteConnection.ClearAllPools();
-        await using (AppDbContext db = NewContext())
-        {
-            DatabaseInitResult result = await DatabaseInitializer.InitializeAsync(db);
-
-            Assert.Contains(result.AppliedMigrations, m => m.EndsWith("_TokenDepthLatest", StringComparison.Ordinal));
-            Assert.NotNull(result.BackupPath);
-            Assert.True(File.Exists(result.BackupPath));
-            Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-
-            Assert.Equal("xStocks", (await db.Issuers.SingleAsync()).Name);
-            Assert.Equal("stock", (await db.Rwas.SingleAsync()).AssetType);
-            Token token = await db.Tokens.SingleAsync();
-            Assert.Equal("nvidia", token.RwaId);
-            TokenSnapshot snapshot = await db.TokenSnapshots.SingleAsync();
-            Assert.Equal(180, snapshot.OnchainPriceUsd);
-            Assert.Equal(ValueStatus.Ok, snapshot.ValueStatus);
-            Assert.Equal(0, await db.TokenDepths.CountAsync());
-
-            // The new tables work, including the cascade from the depth to its pools.
-            var depth = new TokenDepth { TokenId = token.Id, FetchedAtUtc = at, CostToMoveUp2PctUsd = 100, PoolCount = 1, CountedPoolCount = 1 };
-            depth.Pools.Add(new TokenDepthPool { MarketName = "Orca", CostToMoveUp2PctUsd = 100 });
-            db.TokenDepths.Add(depth);
-            await db.SaveChangesAsync();
-            await db.TokenDepths.ExecuteDeleteAsync();
-            Assert.Equal(0, await db.TokenDepthPools.CountAsync());
-        }
-    }
-
-    [Fact]
     public async Task A_legacy_database_without_migration_history_is_backed_up_then_recreated()
     {
         // Database created by EnsureCreated (before migrations existed), with data.

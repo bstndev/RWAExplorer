@@ -21,7 +21,6 @@ public sealed class AppDbContext : DbContext
     public DbSet<TokenSnapshot> TokenSnapshots { get { return Set<TokenSnapshot>(); } }
     public DbSet<TokenDepth> TokenDepths { get { return Set<TokenDepth>(); } }
     public DbSet<TokenDepthPool> TokenDepthPools { get { return Set<TokenDepthPool>(); } }
-    public DbSet<PulseReport> PulseReports { get { return Set<PulseReport>(); } }
     public DbSet<SyncState> SyncStates { get { return Set<SyncState>(); } }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -81,8 +80,6 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.MarketId).HasMaxLength(64);
             e.Property(x => x.QuoteAddress).HasMaxLength(128);
         });
-
-        modelBuilder.Entity<PulseReport>(e => e.HasKey(x => x.Date));
 
         modelBuilder.Entity<SyncState>(e =>
         {

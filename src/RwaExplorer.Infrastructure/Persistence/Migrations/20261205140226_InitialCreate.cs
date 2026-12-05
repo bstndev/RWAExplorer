@@ -12,19 +12,6 @@ namespace RwaExplorer.Infrastructure.Persistence.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
-                name: "DailyMetrics",
-                columns: table => new
-                {
-                    Date = table.Column<DateOnly>(type: "TEXT", nullable: false),
-                    Key = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false),
-                    Value = table.Column<double>(type: "REAL", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_DailyMetrics", x => new { x.Date, x.Key });
-                });
-
-            migrationBuilder.CreateTable(
                 name: "Issuers",
                 columns: table => new
                 {
@@ -36,19 +23,6 @@ namespace RwaExplorer.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Issuers", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "PulseReports",
-                columns: table => new
-                {
-                    Date = table.Column<DateOnly>(type: "TEXT", nullable: false),
-                    PayloadJson = table.Column<string>(type: "TEXT", nullable: false),
-                    CreatedAtUtc = table.Column<DateTime>(type: "TEXT", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_PulseReports", x => x.Date);
                 });
 
             migrationBuilder.CreateTable(
@@ -123,14 +97,15 @@ namespace RwaExplorer.Infrastructure.Persistence.Migrations
                 columns: table => new
                 {
                     TokenId = table.Column<int>(type: "INTEGER", nullable: false),
-                    AtUtc = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    FetchedAtUtc = table.Column<DateTime>(type: "TEXT", nullable: false),
                     CostToMoveUp2PctUsd = table.Column<double>(type: "REAL", nullable: true),
                     CostToMoveDown2PctUsd = table.Column<double>(type: "REAL", nullable: true),
-                    CexVolumeShare = table.Column<double>(type: "REAL", nullable: true)
+                    PoolCount = table.Column<int>(type: "INTEGER", nullable: false),
+                    CountedPoolCount = table.Column<int>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_TokenDepths", x => new { x.TokenId, x.AtUtc });
+                    table.PrimaryKey("PK_TokenDepths", x => x.TokenId);
                     table.ForeignKey(
                         name: "FK_TokenDepths_Tokens_TokenId",
                         column: x => x.TokenId,
@@ -170,10 +145,42 @@ namespace RwaExplorer.Infrastructure.Persistence.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
+            migrationBuilder.CreateTable(
+                name: "TokenDepthPools",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    TokenId = table.Column<int>(type: "INTEGER", nullable: false),
+                    MarketName = table.Column<string>(type: "TEXT", maxLength: 128, nullable: true),
+                    MarketId = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    QuoteAddress = table.Column<string>(type: "TEXT", maxLength: 128, nullable: true),
+                    CostToMoveUp2PctUsd = table.Column<double>(type: "REAL", nullable: true),
+                    CostToMoveDown2PctUsd = table.Column<double>(type: "REAL", nullable: true),
+                    Volume24hUsd = table.Column<double>(type: "REAL", nullable: true),
+                    IsStale = table.Column<bool>(type: "INTEGER", nullable: false),
+                    IsAnomaly = table.Column<bool>(type: "INTEGER", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_TokenDepthPools", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_TokenDepthPools_TokenDepths_TokenId",
+                        column: x => x.TokenId,
+                        principalTable: "TokenDepths",
+                        principalColumn: "TokenId",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
             migrationBuilder.CreateIndex(
                 name: "IX_Rwas_AssetType",
                 table: "Rwas",
                 column: "AssetType");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_TokenDepthPools_TokenId",
+                table: "TokenDepthPools",
+                column: "TokenId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Tokens_Chain_Address",
@@ -206,19 +213,16 @@ namespace RwaExplorer.Infrastructure.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "DailyMetrics");
-
-            migrationBuilder.DropTable(
-                name: "PulseReports");
-
-            migrationBuilder.DropTable(
                 name: "SyncStates");
 
             migrationBuilder.DropTable(
-                name: "TokenDepths");
+                name: "TokenDepthPools");
 
             migrationBuilder.DropTable(
                 name: "TokenSnapshots");
+
+            migrationBuilder.DropTable(
+                name: "TokenDepths");
 
             migrationBuilder.DropTable(
                 name: "Tokens");

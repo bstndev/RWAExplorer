@@ -12,7 +12,6 @@ Built for the **Long Tail** hackathon (CoinGecko API × Superteam), Analytics tr
 - RWA × issuer matrix on Solana
 - Liquidity reality check (Tradable / Thin / Illiquid)
 - Wallet RWA exposure (connect a Solana wallet or paste an address)
-- Solana RWA Pulse: a daily read of the market on the dashboard, with a shareable card for X and Telegram
 
 ## Run locally
 

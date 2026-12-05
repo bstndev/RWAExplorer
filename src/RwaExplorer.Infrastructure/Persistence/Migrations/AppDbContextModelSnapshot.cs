@@ -39,23 +39,6 @@ namespace RwaExplorer.Infrastructure.Persistence.Migrations
                     b.ToTable("Issuers");
                 });
 
-            modelBuilder.Entity("RwaExplorer.Core.Domain.PulseReport", b =>
-                {
-                    b.Property<DateOnly>("Date")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PayloadJson")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Date");
-
-                    b.ToTable("PulseReports");
-                });
-
             modelBuilder.Entity("RwaExplorer.Core.Domain.Rwa", b =>
                 {
                     b.Property<string>("Id")

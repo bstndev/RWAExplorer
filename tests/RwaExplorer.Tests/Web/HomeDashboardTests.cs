@@ -1,16 +1,15 @@
 using RwaExplorer.Core.Analytics;
 using RwaExplorer.Core.Domain;
-using RwaExplorer.Tests.Analytics.Insights;
+using RwaExplorer.Tests.Analytics;
 using RwaExplorer.Web.Formatting;
 using RwaExplorer.Web.Models;
-using RwaExplorer.Web.Pulse;
 
 namespace RwaExplorer.Tests.Web;
 
 internal static class HomeModelTestData
 {
     /// <summary>A dashboard model built the way the controller builds it.</summary>
-    public static HomeIndexModel Model(IReadOnlyList<TokenStateRow> tokens, PulseDay? pulse = null)
+    public static HomeIndexModel Model(IReadOnlyList<TokenStateRow> tokens)
     {
         MarketSummary summary = MarketAggregator.Summarize(tokens.Select(t => t.ToMarketRow()));
         return new HomeIndexModel(
@@ -18,8 +17,6 @@ internal static class HomeModelTestData
             DashboardFacts.Movers(tokens),
             DashboardFacts.HighValueLowLiquidity(tokens),
             DashboardOptions.Default,
-            pulse,
-            pulse,
             MatrixInsights.Build(MatrixBuilder.Facts(tokens)));
     }
 
@@ -31,8 +28,6 @@ internal static class HomeModelTestData
             DashboardFacts.Movers(Array.Empty<TokenStateRow>()),
             DashboardFacts.HighValueLowLiquidity(Array.Empty<TokenStateRow>()),
             DashboardOptions.Default,
-            null,
-            null,
             Array.Empty<MatrixInsight>());
     }
 }
@@ -41,7 +36,7 @@ public class HomeDashboardTests
 {
     private static TokenStateRow Version(int id, string rwa, string issuer)
     {
-        return InsightTestData.Token(id, rwa: rwa) with { IssuerId = issuer };
+        return TokenTestData.Token(id, rwa: rwa) with { IssuerId = issuer };
     }
 
     [Fact]
@@ -95,8 +90,8 @@ public class HomeDashboardTests
     [Fact]
     public void Liquidity_ratio_is_unknown_without_a_verified_value()
     {
-        TokenStateRow verified = InsightTestData.Token(1, value: 2_000_000, liquidity: 20_000);
-        TokenStateRow unverified = InsightTestData.Token(2, value: 2_000_000, liquidity: 20_000, status: ValueStatus.Unverified);
+        TokenStateRow verified = TokenTestData.Token(1, value: 2_000_000, liquidity: 20_000);
+        TokenStateRow unverified = TokenTestData.Token(2, value: 2_000_000, liquidity: 20_000, status: ValueStatus.Unverified);
 
         Assert.Equal(0.01, HomeIndexModel.LiquidityRatio(verified));
         Assert.Null(HomeIndexModel.LiquidityRatio(unverified));
@@ -105,6 +100,6 @@ public class HomeDashboardTests
     [Fact]
     public void Token_links_use_the_mint()
     {
-        Assert.Equal("/token/Mint7", HomeIndexModel.TokenHref(InsightTestData.Token(7)));
+        Assert.Equal("/token/Mint7", HomeIndexModel.TokenHref(TokenTestData.Token(7)));
     }
 }

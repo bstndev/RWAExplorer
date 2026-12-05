@@ -2,7 +2,7 @@ using RwaExplorer.Core.Domain;
 
 namespace RwaExplorer.Core.Analytics;
 
-/// <summary>Thresholds of the dashboard lists. Defaults match the liquidity classes and the Pulse insight rules.</summary>
+/// <summary>Thresholds of the dashboard lists. Defaults match the liquidity classes.</summary>
 public sealed record DashboardOptions
 {
     public static DashboardOptions Default { get; } = new DashboardOptions();

@@ -2,7 +2,6 @@
 @{
     ViewData["Title"] = "Solana RWA market";
     MarketAggregate totals = Model.Summary.Totals;
-    string origin = Context.Request.Scheme + "://" + Context.Request.Host;
     var classes = new[]
     {
         (Class: LiquidityClass.Tradable, Count: totals.TradableCount),
@@ -10,28 +9,6 @@
         (Class: LiquidityClass.Illiquid, Count: totals.IlliquidCount),
         (Class: LiquidityClass.NoData, Count: totals.NoLiquidityDataCount),
     };
-}
-
-@section Head {
-    @if (Model.SharedPulse != null)
-    {
-        PulseDay card = Model.SharedPulse;
-        string description = card.Insights.Count > 0
-            ? card.Insights[0].Headline
-            : "Tokenized real-world assets on Solana: value, issuers and the liquidity you can actually trade.";
-        <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="RWAExplorer" />
-        <meta property="og:title" content="@card.Title" />
-        <meta property="og:description" content="@description" />
-        <meta property="og:url" content="@(origin + PulseLinks.SharePath(card.Day))" />
-        <meta property="og:image" content="@(origin + PulseLinks.ImagePath(card.Day))" />
-        <meta property="og:image:width" content="@OgCardRenderer.Width" />
-        <meta property="og:image:height" content="@OgCardRenderer.Height" />
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="@card.Title" />
-        <meta name="twitter:description" content="@description" />
-        <meta name="twitter:image" content="@(origin + PulseLinks.ImagePath(card.Day))" />
-    }
 }
 
 <header class="page-header">
@@ -154,7 +131,7 @@ else
     <section class="section" aria-labelledby="h-key-facts">
         <header class="section__head"><h2 class="section__title" id="h-key-facts">Key facts</h2></header>
         <div class="section__body">
-            <ul class="pulse-facts">
+            <ul class="key-facts">
                 @foreach (MatrixInsight fact in Model.KeyFacts)
                 {
                     <li><a href="@fact.Href">@fact.Text</a></li>

@@ -1,14 +1,12 @@
 using RwaExplorer.Core.Analytics;
-using RwaExplorer.Core.Analytics.Insights;
 using RwaExplorer.Core.Domain;
 
-namespace RwaExplorer.Tests.Analytics.Insights;
+namespace RwaExplorer.Tests.Analytics;
 
-/// <summary>Builders of token rows and market states for the insight rule tests.</summary>
-internal static class InsightTestData
+/// <summary>Builder of token rows for the dashboard tests.</summary>
+internal static class TokenTestData
 {
     public static readonly DateTime Now = new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc);
-    public static readonly DateTime WeekAgo = Now.AddDays(-7);
 
     /// <summary>A token first seen long ago, with a verified value and Thin liquidity unless told otherwise.</summary>
     public static TokenStateRow Token(
@@ -42,20 +40,5 @@ internal static class InsightTestData
             FirstSeenAtUtc = firstSeen ?? Now.AddDays(-60),
             SnapshotAtUtc = Now,
         };
-    }
-
-    public static MarketState State(DateTime atUtc, params TokenStateRow[] tokens)
-    {
-        return new MarketState(atUtc, tokens);
-    }
-
-    public static MarketState Current(params TokenStateRow[] tokens)
-    {
-        return new MarketState(Now, tokens);
-    }
-
-    public static MarketState Previous(params TokenStateRow[] tokens)
-    {
-        return new MarketState(WeekAgo, tokens);
     }
 }

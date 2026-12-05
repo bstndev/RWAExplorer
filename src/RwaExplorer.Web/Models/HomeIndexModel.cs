@@ -1,29 +1,23 @@
 using System.Globalization;
 using RwaExplorer.Core.Analytics;
 using RwaExplorer.Web.Formatting;
-using RwaExplorer.Web.Pulse;
 
 namespace RwaExplorer.Web.Models;
 
 /// <summary>
-/// Dashboard: key figures, the daily share card ("Pulse"), liquidity by asset type, liquidity reality check,
-/// key facts (matrix facts, market mix and the daily read) and top movers.
+/// Dashboard: key figures, liquidity by asset type, liquidity reality check, key facts (matrix facts and
+/// market mix) and top movers.
 /// </summary>
 /// <param name="Summary">Totals of the latest market state.</param>
 /// <param name="Movers">Top 24-hour gainers and losers.</param>
 /// <param name="LowLiquidity">Tokens with a high verified value but Thin or Illiquid DEX liquidity.</param>
 /// <param name="Options">Thresholds the two lists were built with (quoted in the captions).</param>
-/// <param name="Pulse">Daily read of the latest day with data; null until a day has a snapshot close to its midnight.</param>
-/// <param name="SharedPulse">Read whose card goes in the preview tags: the one named by a shared link
-/// (<c>?d=</c>), otherwise <paramref name="Pulse"/>.</param>
 /// <param name="MarketFacts">Key facts of the RWA × issuer matrix (whole market), each linking to the matrix.</param>
 public sealed record HomeIndexModel(
     MarketSummary Summary,
     TopMovers Movers,
     HighValueLowLiquidityList LowLiquidity,
     DashboardOptions Options,
-    PulseDay? Pulse,
-    PulseDay? SharedPulse,
     IReadOnlyList<MatrixInsight> MarketFacts)
 {
     public bool HasData
@@ -55,10 +49,10 @@ public sealed record HomeIndexModel(
         }
     }
 
-    /// <summary>Key facts: matrix facts, the market's mix and the daily read, each with a link (at most ten).</summary>
+    /// <summary>Key facts: matrix facts and the market's mix, each with a link (at most ten).</summary>
     public IReadOnlyList<MatrixInsight> KeyFacts
     {
-        get { return DashboardKeyFacts.Build(Summary, Pulse, MarketFacts); }
+        get { return DashboardKeyFacts.Build(Summary, MarketFacts); }
     }
 
     /// <summary>"12 RWAs exist in 2+ versions on Solana, from different issuers." Computed from the data.</summary>
@@ -115,27 +109,6 @@ public sealed record HomeIndexModel(
             return "24 h change of the CoinGecko price, among tokens with at least "
                 + DisplayFormat.UsdRound(Options.MoverMinLiquidityUsd) + " of DEX liquidity on Solana.\n"
                 + "Moves beyond ±" + limit + "% and tokens with an onchain price anomaly are left out.";
-        }
-    }
-
-    /// <summary>What the daily read compares, and when a fact appears.</summary>
-    public string PulseCaption
-    {
-        get
-        {
-            if (Pulse == null)
-            {
-                return "";
-            }
-
-            string asOf = "Market at 00:00 UTC on " + PulseLinks.DisplayDate(Pulse.Day);
-            if (Pulse.WeekAgo == null)
-            {
-                return asOf + ". No data from 7 days earlier yet, so weekly changes are left out. "
-                    + "A fact is listed only when it crosses its threshold.";
-            }
-
-            return asOf + ", compared with 7 days earlier. A fact is listed only when it crosses its threshold.";
         }
     }
 

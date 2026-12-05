@@ -1,6 +1,6 @@
 using RwaExplorer.Core.Analytics;
 using RwaExplorer.Core.Domain;
-using RwaExplorer.Tests.Analytics.Insights;
+using RwaExplorer.Tests.Analytics;
 
 namespace RwaExplorer.Tests.Analytics;
 
@@ -8,7 +8,7 @@ public class DashboardMoversTests
 {
     private static TokenStateRow Mover(int id, double? change, double? liquidity = 100_000, bool anomaly = false)
     {
-        return InsightTestData.Token(id, liquidity: liquidity, cls: LiquidityClass.Tradable, change24h: change) with
+        return TokenTestData.Token(id, liquidity: liquidity, cls: LiquidityClass.Tradable, change24h: change) with
         {
             PriceAnomaly = anomaly,
         };
@@ -92,12 +92,12 @@ public class DashboardHighValueLowLiquidityTests
     {
         HighValueLowLiquidityList list = DashboardFacts.HighValueLowLiquidity(new[]
         {
-            InsightTestData.Token(1, value: 2_000_000, cls: LiquidityClass.Thin),
-            InsightTestData.Token(2, value: 5_000_000, cls: LiquidityClass.Illiquid),
-            InsightTestData.Token(3, value: 9_000_000, cls: LiquidityClass.Tradable),
-            InsightTestData.Token(4, value: 8_000_000, cls: LiquidityClass.NoData, liquidity: null),
-            InsightTestData.Token(5, value: 999_999, cls: LiquidityClass.Illiquid),
-            InsightTestData.Token(6, value: 1_000_000, cls: LiquidityClass.Illiquid, status: ValueStatus.Capped),
+            TokenTestData.Token(1, value: 2_000_000, cls: LiquidityClass.Thin),
+            TokenTestData.Token(2, value: 5_000_000, cls: LiquidityClass.Illiquid),
+            TokenTestData.Token(3, value: 9_000_000, cls: LiquidityClass.Tradable),
+            TokenTestData.Token(4, value: 8_000_000, cls: LiquidityClass.NoData, liquidity: null),
+            TokenTestData.Token(5, value: 999_999, cls: LiquidityClass.Illiquid),
+            TokenTestData.Token(6, value: 1_000_000, cls: LiquidityClass.Illiquid, status: ValueStatus.Capped),
         });
 
         Assert.Equal("2, 1, 6", DashboardTestIds.Of(list.Top));
@@ -110,10 +110,10 @@ public class DashboardHighValueLowLiquidityTests
     {
         HighValueLowLiquidityList list = DashboardFacts.HighValueLowLiquidity(new[]
         {
-            InsightTestData.Token(1, value: 50_000_000, cls: LiquidityClass.Illiquid, status: ValueStatus.Unverified),
-            InsightTestData.Token(2, value: 50_000_000, cls: LiquidityClass.Illiquid, status: ValueStatus.NoData),
-            InsightTestData.Token(3, value: double.NaN, cls: LiquidityClass.Illiquid),
-            InsightTestData.Token(4, value: null, cls: LiquidityClass.Thin),
+            TokenTestData.Token(1, value: 50_000_000, cls: LiquidityClass.Illiquid, status: ValueStatus.Unverified),
+            TokenTestData.Token(2, value: 50_000_000, cls: LiquidityClass.Illiquid, status: ValueStatus.NoData),
+            TokenTestData.Token(3, value: double.NaN, cls: LiquidityClass.Illiquid),
+            TokenTestData.Token(4, value: null, cls: LiquidityClass.Thin),
         });
 
         Assert.Empty(list.Top);
@@ -125,7 +125,7 @@ public class DashboardHighValueLowLiquidityTests
     public void Only_the_first_rows_are_listed_but_all_matches_are_counted()
     {
         TokenStateRow[] tokens = Enumerable.Range(1, 7)
-            .Select(i => InsightTestData.Token(i, value: 1_000_000 * i, cls: LiquidityClass.Illiquid))
+            .Select(i => TokenTestData.Token(i, value: 1_000_000 * i, cls: LiquidityClass.Illiquid))
             .ToArray();
 
         HighValueLowLiquidityList list = DashboardFacts.HighValueLowLiquidity(tokens);

@@ -21,12 +21,6 @@ builder.Services.AddMemoryCache();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddRwaExplorerInfrastructure(builder.Configuration);
 
-// Daily read of the market (key facts and share card), both computed on demand from the snapshots.
-builder.Services.AddScoped<RwaExplorer.Web.Pulse.PulseService>();
-builder.Services.AddSingleton(new RwaExplorer.Web.Og.OgImageStore(
-    builder.Configuration[RwaExplorer.Web.Og.OgImageStore.DirectoryKey]
-    ?? RwaExplorer.Web.Og.OgImageStore.DefaultDirectory(builder.Configuration.GetConnectionString("Default"))));
-
 // Wallet page: public sample wallets for the "Try with a sample wallet" button (none by default).
 builder.Services.Configure<RwaExplorer.Web.Models.WalletOptions>(
     builder.Configuration.GetSection(RwaExplorer.Web.Models.WalletOptions.SectionName));

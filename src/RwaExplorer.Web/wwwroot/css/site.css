@@ -1591,34 +1591,25 @@ td.cell-inline {
 }
 
 /* ==========================================================================
-   12. Dashboard module (pulse band, share card)
+   12. Dashboard module (key facts)
    ========================================================================== */
 
-.pulse-facts {
+.key-facts {
   display: grid;
   gap: var(--space-3);
   padding-left: var(--space-6);
 }
 
-.pulse-facts li::marker {
+.key-facts li::marker {
   color: var(--color-accent);
 }
 
-.pulse-facts a {
+.key-facts a {
   color: var(--color-text-primary);
 }
 
-.pulse-facts a:hover {
+.key-facts a:hover {
   color: var(--color-accent);
-}
-
-.pulse-card {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1200 / 630;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
 }
 
 /* ==========================================================================

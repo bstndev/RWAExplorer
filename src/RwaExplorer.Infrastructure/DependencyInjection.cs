@@ -65,9 +65,8 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
         services.AddScoped<MarketReader>();
 
-        // Read models for the matrix and the report (database only, no API call)
+        // Read model for the matrix (database only, no API call)
         services.AddScoped<MatrixReader>();
-        services.AddScoped<MarketStateReader>();
 
         // Token, RWA and issuer pages (database only, except the live pools of a token page, cached 10 min)
         services.AddScoped<CatalogReader>();

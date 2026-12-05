@@ -1,22 +1,20 @@
 using RwaExplorer.Core.Analytics;
-using RwaExplorer.Core.Analytics.Insights;
 using RwaExplorer.Core.Domain;
 using RwaExplorer.Web.Models;
 using RwaExplorer.Web.Navigation;
-using RwaExplorer.Web.Pulse;
 
 namespace RwaExplorer.Web.Formatting;
 
 /// <summary>
-/// The "Key facts" list of the dashboard: the matrix facts, facts about the market's mix computed from the totals,
-/// then the facts of the daily read. Each one links to the page where the reader can check it.
+/// The "Key facts" list of the dashboard: the matrix facts, then facts about the market's mix computed from the
+/// totals. Each one links to the page where the reader can check it.
 /// </summary>
 public static class DashboardKeyFacts
 {
     /// <summary>Most facts listed.</summary>
     public const int MaxFacts = 10;
 
-    public static IReadOnlyList<MatrixInsight> Build(MarketSummary summary, PulseDay? pulse, IReadOnlyList<MatrixInsight> matrixFacts)
+    public static IReadOnlyList<MatrixInsight> Build(MarketSummary summary, IReadOnlyList<MatrixInsight> matrixFacts)
     {
         ArgumentNullException.ThrowIfNull(summary);
         ArgumentNullException.ThrowIfNull(matrixFacts);
@@ -26,14 +24,6 @@ public static class DashboardKeyFacts
         AddIfNotNull(facts, LiquidityCover(summary));
         AddIfNotNull(facts, TradableTokens(summary));
         AddIfNotNull(facts, UnverifiedTokens(summary));
-
-        if (pulse != null)
-        {
-            foreach (Insight insight in pulse.Insights)
-            {
-                facts.Add(new MatrixInsight(insight.Headline, PulseHref(insight.RuleId)));
-            }
-        }
 
         if (facts.Count > MaxFacts)
         {
@@ -114,27 +104,6 @@ public static class DashboardKeyFacts
             ? "1 token has no verified value and is left out of the totals."
             : DisplayFormat.Count(count) + " tokens have no verified value and are left out of the totals.";
         return new MatrixInsight(text, "/about#value");
-    }
-
-    /// <summary>Page behind a fact of the daily read.</summary>
-    public static string PulseHref(string ruleId)
-    {
-        if (ruleId == InsightRuleIds.TopMovers)
-        {
-            return "/#h-movers";
-        }
-
-        if (ruleId == InsightRuleIds.HighValueIlliquid)
-        {
-            return "/#h-reality";
-        }
-
-        if (ruleId == InsightRuleIds.VersionPriceGap)
-        {
-            return "/matrix";
-        }
-
-        return "/tokens";
     }
 
     private static void AddIfNotNull(List<MatrixInsight> facts, MatrixInsight? fact)

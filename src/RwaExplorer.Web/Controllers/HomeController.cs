@@ -4,57 +4,33 @@ using RwaExplorer.Core.Analytics;
 using RwaExplorer.Infrastructure.Persistence;
 using RwaExplorer.Web.Formatting;
 using RwaExplorer.Web.Models;
-using RwaExplorer.Web.Pulse;
 
 namespace RwaExplorer.Web.Controllers;
 
 public class HomeController : Controller
 {
     private readonly MatrixReader _reader;
-    private readonly PulseService _pulse;
 
-    public HomeController(MatrixReader reader, PulseService pulse)
+    public HomeController(MatrixReader reader)
     {
         _reader = reader;
-        _pulse = pulse;
     }
 
     /// <summary>
     /// Dashboard. Reads the database only, never the API: one query for the latest state of every Solana token,
-    /// from which the totals and the lists are computed in memory, plus the daily read (share card and key facts).
-    /// <c>?d=2026-12-05</c> (a shared link) only changes the preview tags, to that day's share card.
+    /// from which the totals and the lists are computed in memory.
     /// </summary>
-    public async Task<IActionResult> Index([FromQuery(Name = PulseLinks.DayKey)] string? d, CancellationToken ct)
+    public async Task<IActionResult> Index(CancellationToken ct)
     {
         IReadOnlyList<TokenStateRow> tokens = await _reader.LatestRowsAsync(ct);
         MarketSummary summary = MarketAggregator.Summarize(tokens.Select(t => t.ToMarketRow()));
         DashboardOptions options = DashboardOptions.Default;
-
-        PulseDay? pulse = null;
-        PulseDay? shared = null;
-        if (tokens.Count > 0)
-        {
-            pulse = await _pulse.LatestAsync(tokens.Max(t => t.SnapshotAtUtc), ct);
-            shared = pulse;
-
-            DateOnly asked;
-            if (pulse != null && PulseLinks.TryParseDay(d, out asked) && asked < pulse.Day)
-            {
-                PulseDay? older = await _pulse.ForDayAsync(asked, ct);
-                if (older != null)
-                {
-                    shared = older;
-                }
-            }
-        }
 
         var model = new HomeIndexModel(
             summary,
             DashboardFacts.Movers(tokens, options),
             DashboardFacts.HighValueLowLiquidity(tokens, options),
             options,
-            pulse,
-            shared,
             MatrixInsights.Build(MatrixBuilder.Facts(tokens)));
         return View(model);
     }

@@ -55,7 +55,7 @@ public sealed record MarketAggregate(
     }
 }
 
-/// <summary>Aggregates behind the dashboard, the lists and the Pulse report.</summary>
+/// <summary>Aggregates behind the dashboard and the lists.</summary>
 /// <param name="Totals">Whole market.</param>
 /// <param name="ByAssetType">One entry per asset type, largest value first.</param>
 /// <param name="ByIssuer">One entry per issuer, largest value first.</param>

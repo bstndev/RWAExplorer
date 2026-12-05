@@ -248,7 +248,6 @@ public class WalletReaderTests
         Assert.Equal(tokensBefore, await db.Tokens.CountAsync());
         Assert.Equal(snapshotsBefore, await db.TokenSnapshots.CountAsync());
         Assert.Equal(0, await db.SyncStates.CountAsync());
-        Assert.Equal(0, await db.PulseReports.CountAsync());
     }
 
     [Fact]

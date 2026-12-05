@@ -131,11 +131,3 @@ public sealed class SyncState
     public int LastItemCount { get; set; }
     public string? LastMessage { get; set; }
 }
-
-/// <summary>Frozen daily "Solana RWA Pulse" report (permalink content).</summary>
-public sealed class PulseReport
-{
-    public DateOnly Date { get; set; }
-    public required string PayloadJson { get; set; }
-    public DateTime CreatedAtUtc { get; set; }
-}
