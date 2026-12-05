@@ -11,25 +11,24 @@ namespace RwaExplorer.Web.Controllers;
 /// <summary>RWA list and RWA page. Database only; a stale depth is refreshed in the background.</summary>
 public sealed class RwasController : Controller
 {
-    private static readonly TimeSpan HistoryWindow = TimeSpan.FromDays(90);
-    private const int MaxChartPoints = 720;
-
     private readonly CatalogReader _reader;
     private readonly DepthService _depth;
-    private readonly TimeProvider _time;
     private readonly ILogger<RwasController> _logger;
 
-    public RwasController(CatalogReader reader, DepthService depth, TimeProvider time, ILogger<RwasController> logger)
+    public RwasController(CatalogReader reader, DepthService depth, ILogger<RwasController> logger)
     {
         _reader = reader;
         _depth = depth;
-        _time = time;
         _logger = logger;
     }
 
-    /// <summary>Every RWA tokenized on Solana; <c>?type=stock</c> keeps one asset type.</summary>
+    /// <summary>
+    /// Every RWA tokenized on Solana; <c>?type=stock</c> keeps one asset type. RWAs without liquidity data are left
+    /// out unless <c>?nodata=true</c> asks for them.
+    /// </summary>
     [HttpGet("/rwas")]
-    public async Task<IActionResult> Index([FromQuery] string? type, CancellationToken ct)
+    public async Task<IActionResult> Index(
+        [FromQuery] string? type, [FromQuery(Name = NoDataVisibility.QueryKey)] string? nodata, CancellationToken ct)
     {
         IReadOnlyList<TokenStateRow> all = await _reader.LatestRowsAsync(ct);
         string? assetType = string.IsNullOrWhiteSpace(type) ? null : type.Trim();
@@ -54,10 +53,31 @@ public sealed class RwasController : Controller
                 TokenCatalog.MedianChange24hPct(versions), TokenCatalog.BestClass(versions)));
         }
 
-        return View(new RwaListModel(items, assetType, CatalogPresenter.AssetTypeOptions(all)));
+        bool showNoData = NoDataVisibility.IsShown(nodata);
+        int hiddenCount = 0;
+        if (!showNoData)
+        {
+            var withData = new List<RwaListItem>();
+            foreach (RwaListItem item in items)
+            {
+                if (item.BestClass == LiquidityClass.NoData)
+                {
+                    hiddenCount++;
+                }
+                else
+                {
+                    withData.Add(item);
+                }
+            }
+
+            items = withData;
+        }
+
+        return View(new RwaListModel(
+            items, assetType, CatalogPresenter.AssetTypeOptions(all), hiddenCount, NoDataVisibility.ShowMoreUrl(Request), showNoData));
     }
 
-    /// <summary>One RWA: its Solana versions side by side, their price history and their ±2 % depth.</summary>
+    /// <summary>One RWA: its Solana versions side by side, with their ±2 % depth.</summary>
     [HttpGet("/rwa/{id}")]
     public async Task<IActionResult> Detail(string id, CancellationToken ct)
     {
@@ -84,22 +104,7 @@ public sealed class RwasController : Controller
         IReadOnlyList<TokenDepth> depthRows = await _depth.GetAsync(rwa.Id, ct);
         Dictionary<int, TokenDepth> depths = depthRows.ToDictionary(d => d.TokenId);
 
-        DateTime from = _time.GetUtcNow().UtcDateTime - HistoryWindow;
-        IReadOnlyDictionary<int, IReadOnlyList<TokenHistoryPoint>> history =
-            await _reader.HistoryAsync(comparison.Versions.Select(v => v.Token.TokenId).ToList(), from, ct);
-        var series = new List<ChartSeries>();
-        foreach (RwaVersion version in comparison.Versions)
-        {
-            IReadOnlyList<TokenHistoryPoint> points = TokenHistoryPoint.Thin(history[version.Token.TokenId], MaxChartPoints);
-            if (points.Any(p => p.PriceUsd != null))
-            {
-                string label = CatalogFormat.Symbol(version.Token.Symbol, version.Token.RwaName)
-                    + " (" + CatalogPresenter.IssuerLabel(version.Token.IssuerId ?? MarketAggregator.UnknownKey, version.Token.IssuerName) + ")";
-                series.Add(CatalogPresenter.Series(label, points, p => p.PriceUsd));
-            }
-        }
-
-        var model = new RwaDetailModel(rwa, aggregate, comparison, TokenCatalog.MedianChange24hPct(versions), depths, series, _depth.MinLiquidityUsd);
+        var model = new RwaDetailModel(rwa, aggregate, comparison, TokenCatalog.MedianChange24hPct(versions), depths, _depth.MinLiquidityUsd);
         return View(model);
     }
 }

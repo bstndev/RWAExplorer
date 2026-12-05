@@ -5,6 +5,7 @@
 //     <th data-sort="text">Name</th>               text sort (first click: A → Z)
 //     <td data-value="873200000">$873.2M</td>      raw value used for sorting; empty = missing ("n/a")
 //   <input data-filter-for="tokens">               keeps the rows whose text contains the query
+//   <span data-count-for="tokens" data-noun="tokens">  item count of the footer, kept in step with the filter
 //
 // Missing values always stay at the bottom, whatever the direction.
 (function () {
@@ -97,6 +98,22 @@
       if (match) { visible++; }
     }
     emptyRow(table).hidden = visible > 0;
+    updateCounts(table, needle === '' ? -1 : visible, rows.length);
+  }
+
+  // The item count in the footer follows the text filter: "5 of 142 tokens". Without a filter it is the server's text.
+  //   <span data-count-for="tokens" data-noun="tokens">142 of 1,203 tokens</span>
+  function updateCounts(table, visible, total) {
+    var nodes = document.querySelectorAll('[data-count-for="' + table.id + '"]');
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      if (!node.hasAttribute('data-original')) { node.setAttribute('data-original', node.textContent); }
+      if (visible < 0) {
+        node.textContent = node.getAttribute('data-original');
+      } else {
+        node.textContent = visible + ' of ' + total + ' ' + node.getAttribute('data-noun');
+      }
+    }
   }
 
   function init() {

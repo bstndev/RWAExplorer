@@ -4,8 +4,12 @@ using RwaExplorer.Web.Formatting;
 
 namespace RwaExplorer.Web.Models;
 
-/// <summary>One KPI tile: a label, a formatted value, an optional line below and an optional link.</summary>
-public sealed record KpiTileModel(string Label, string Value, string? Hint = null, string? Href = null);
+/// <summary>
+/// One KPI tile: a label, a formatted value, an optional line below and an optional link on the whole tile.
+/// <paramref name="HintClass"/> adds a CSS class to the line below (a colour); <paramref name="HintHref"/> makes that
+/// line a link, which only works on a tile without <paramref name="Href"/> (a link cannot contain a link).
+/// </summary>
+public sealed record KpiTileModel(string Label, string Value, string? Hint = null, string? Href = null, string? HintClass = null, string? HintHref = null);
 
 /// <summary>Liquidity class badge; the reason, when known, gives the tooltip.</summary>
 public sealed record LiquidityBadgeModel(LiquidityClass Class, LiquidityReason? Reason = null)

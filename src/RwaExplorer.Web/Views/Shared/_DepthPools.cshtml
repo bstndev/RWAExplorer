@@ -1,4 +1,4 @@
-@model TokenDepth
+@model IEnumerable<TokenDepthPool>
 @* Per-pool ±2 % depth of one token. Stale and anomalous pools are listed but left out of the totals. *@
 <div class="table-wrap">
     <table class="table table-compact">
@@ -13,7 +13,7 @@
             </tr>
         </thead>
         <tbody>
-            @foreach (TokenDepthPool pool in Model.Pools)
+            @foreach (TokenDepthPool pool in Model)
             {
                 <tr class="@(pool.IsStale || pool.IsAnomaly ? "row-excluded" : "")">
                     <td>@(pool.MarketName ?? pool.MarketId ?? DisplayFormat.NotAvailable)</td>

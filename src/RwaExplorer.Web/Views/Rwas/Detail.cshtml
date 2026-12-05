@@ -13,10 +13,6 @@
 <section class="page-head">
     <p class="breadcrumb"><a href="/rwas">RWAs</a> / <a href="/rwas?type=@Uri.EscapeDataString(rwa.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(rwa.AssetType)</a></p>
     <h1>@rwa.Name <span class="muted">@rwa.Symbol.ToUpperInvariant()</span></h1>
-    <p class="lead">
-        @DisplayFormat.Count(Model.Comparison.Versions.Count) Solana version@(Model.Comparison.Versions.Count == 1 ? "" : "s") of this asset.
-        <a href="@Links.MatrixRow(rwa.Id)">See its row in the RWA × issuer matrix</a>.
-    </p>
 </section>
 
 @if (a == null)
@@ -30,8 +26,8 @@ else
         new KpiTileModel("Value on Solana", a.TokenCount > a.TokensWithoutTrustedValue ? DisplayFormat.Usd(a.ValueUsd) : DisplayFormat.NotAvailable,
             a.TokensWithoutTrustedValue > 0 ? DisplayFormat.Count(a.TokensWithoutTrustedValue) + " version(s) without a verified value left out" : "All versions verified", "/about#value"),
         new KpiTileModel("DEX liquidity", DisplayFormat.Usd(a.LiquidityUsd), "Liquidity / value: " + DisplayFormat.Ratio(a.LiquidityRatio)),
-        new KpiTileModel("Versions", DisplayFormat.Count(a.TokenCount), DisplayFormat.Count(a.IssuerCount) + " issuer(s)", Links.Tokens("rwa", rwa.Id)),
-        new KpiTileModel("Median price", CatalogFormat.Price(Model.Comparison.MedianPriceUsd), "24h: " + DisplayFormat.Change(Model.Change24hPct)),
+        new KpiTileModel("Versions", DisplayFormat.Count(a.TokenCount), "See it in matrix", null, null, Links.MatrixRow(rwa.Id)),
+        new KpiTileModel("Median price", CatalogFormat.Price(Model.Comparison.MedianPriceUsd), "24h: " + DisplayFormat.Change(Model.Change24hPct), null, CatalogFormat.DeltaClass(Model.Change24hPct)),
     };
 
     <section class="kpis" aria-label="Key figures">
@@ -84,7 +80,7 @@ else
                             <td class="num" data-value="@DisplayFormat.Raw(t.TrustedValueUsd)">@DisplayFormat.Usd(t.TrustedValueUsd)</td>
                             <td class="num" data-value="@DisplayFormat.Raw(t.UsableLiquidityUsd)">@DisplayFormat.Usd(t.UsableLiquidityUsd)</td>
                             <td class="num" data-value="@DisplayFormat.Raw(d?.CostToMoveUp2PctUsd)">
-                                @if (d == null)
+                                @if (d == null || (d.CostToMoveUp2PctUsd == null && d.CostToMoveDown2PctUsd == null))
                                 {
                                     @DisplayFormat.NotAvailable
                                 }
@@ -99,64 +95,13 @@ else
                 </tbody>
             </table>
         </div>
-        <p class="attribution">Price: CoinGecko price of each version (onchain DEX price when it has none). Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
-    </section>
-
-    <section class="card">
-        <div class="card-head">
-            <h2>Price of each version</h2>
-            <div class="range" role="group" aria-label="Period" data-range-for="rwa-history">
-                <button type="button" class="btn btn-ghost" data-days="7">7 d</button>
-                <button type="button" class="btn btn-ghost" data-days="30" aria-pressed="true">30 d</button>
-                <button type="button" class="btn btn-ghost" data-days="90">90 d</button>
-            </div>
+        <div class="grid-footer">
+            <p class="list-count muted"><span data-count-for="versions" data-noun="versions">@DisplayFormat.Count(Model.Comparison.Versions.Count) @(Model.Comparison.Versions.Count == 1 ? "version" : "versions")</span></p>
+            <p class="attribution">Price: CoinGecko price of each version (onchain DEX price when it has none).@(depthAsOf == null ? "" : " Depth as of " + DisplayFormat.DateTimeUtc(depthAsOf.Value) + ".") Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
         </div>
-        <p class="muted">One point per market sync. A missing sync leaves a gap; nothing is interpolated.</p>
-        <div id="rwa-history">
-            <div class="chart" data-series="price" data-format="usd"></div>
-        </div>
-    </section>
-    <script type="application/json" id="rwa-history-data">@Json.Serialize(new { price = Model.PriceHistory })</script>
-
-    <section class="card" id="depth">
-        <h2>Market depth (±2%) by version</h2>
-        @if (depths.Count == 0)
-        {
-            <p class="muted">Depth: n/a. @CatalogPresenter.MissingDepthReason(Model.Comparison.Versions, Model.DepthMinLiquidityUsd)</p>
-        }
-        else
-        {
-            <p class="muted">
-                Cost to move each version's price by 2%, summed over its DEX pools; stale and anomalous pools are left out.
-                Depth as of @DisplayFormat.DateTimeUtc(depthAsOf!.Value).
-            </p>
-            @foreach (RwaVersion v in Model.Comparison.Versions)
-            {
-                if (!Model.Depths.ContainsKey(v.Token.TokenId))
-                {
-                    continue;
-                }
-                TokenDepth d = Model.Depths[v.Token.TokenId];
-                <details class="depth-version">
-                    <summary>
-                        <a href="@Links.Token(v.Token.Mint)">@CatalogFormat.Symbol(v.Token.Symbol, rwa.Symbol.ToUpperInvariant())</a>
-                        <span class="muted">@CatalogPresenter.IssuerLabel(v.Token.IssuerId ?? MarketAggregator.UnknownKey, v.Token.IssuerName)</span>
-                        <span class="num">+2%: @DisplayFormat.Usd(d.CostToMoveUp2PctUsd) · −2%: @DisplayFormat.Usd(d.CostToMoveDown2PctUsd)</span>
-                        <span class="muted">@DisplayFormat.Count(d.CountedPoolCount) of @DisplayFormat.Count(d.PoolCount) pools counted</span>
-                    </summary>
-                    @if (d.Pools.Count > 0)
-                    {
-                        <partial name="_DepthPools" model="d" />
-                    }
-                </details>
-            }
-        }
     </section>
 }
 
 @section Scripts {
-    <script src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
-    <script src="~/js/charts.js" asp-append-version="true"></script>
     <script src="~/js/table.js" asp-append-version="true"></script>
-    <script src="~/js/catalog.js" asp-append-version="true"></script>
 }

@@ -18,14 +18,17 @@
             }
         </select>
         <input class="input filters-search" type="search" placeholder="Filter RWAs…" data-filter-for="rwas" aria-label="Filter RWAs" />
+        @if (Model.ShowNoData)
+        {
+            <input type="hidden" name="@NoDataVisibility.QueryKey" value="true" />
+        }
         @if (Model.AssetType != null)
         {
             <a class="btn btn-ghost" href="/rwas">Clear filter</a>
         }
     </form>
-    <p class="muted list-count">@DisplayFormat.Count(Model.Items.Count) RWAs</p>
 
-    @if (Model.Items.Count == 0)
+    @if (Model.Items.Count == 0 && Model.HiddenCount == 0)
     {
         <partial name="_EmptyState" model="@(new EmptyStateModel("No RWA matches this filter.", "Show all RWAs", "/rwas"))" />
     }
@@ -38,7 +41,6 @@
                         <th data-sort="text">RWA</th>
                         <th data-sort="text">Type</th>
                         <th data-sort="num" class="num">Tokens</th>
-                        <th data-sort="num" class="num">Issuers</th>
                         <th data-sort="num" class="num">Value</th>
                         <th data-sort="num" class="num">Liquidity</th>
                         <th data-sort="num" class="num">Liq. / value</th>
@@ -54,7 +56,6 @@
 <td><a href="@Links.Rwa(r.RwaId)">@r.Name</a> <span class="cell-sub">@r.Symbol.ToUpperInvariant()</span></td>
 <td><a class="link-quiet" href="/rwas?type=@Uri.EscapeDataString(r.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(r.AssetType)</a></td>
 <td class="num" data-value="@a.TokenCount"><a href="@Links.Tokens("rwa", r.RwaId)">@DisplayFormat.Count(a.TokenCount)</a></td>
-<td class="num" data-value="@a.IssuerCount">@DisplayFormat.Count(a.IssuerCount)</td>
 <td class="num" data-value="@DisplayFormat.Raw(a.TokenCount > a.TokensWithoutTrustedValue ? a.ValueUsd : null)">@(a.TokenCount > a.TokensWithoutTrustedValue ? DisplayFormat.Usd(a.ValueUsd) : DisplayFormat.NotAvailable)</td>
 <td class="num" data-value="@DisplayFormat.Raw(a.LiquidityUsd)">@DisplayFormat.Usd(a.LiquidityUsd)</td>
 <td class="num" data-value="@DisplayFormat.Raw(a.LiquidityRatio)">@DisplayFormat.Ratio(a.LiquidityRatio)</td>
@@ -65,7 +66,15 @@
                 </tbody>
             </table>
         </div>
-        <p class="attribution">Value: verified versions only. 24h: median price change of the versions. Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+        <div class="grid-footer">
+            <p class="list-count muted"><span data-count-for="rwas" data-noun="RWAs">@DisplayFormat.Count(Model.Items.Count) @(Model.Items.Count == 1 ? "RWA" : "RWAs")</span>
+                @if (Model.HiddenCount > 0)
+                {
+                    <text>· </text><a href="@Model.ShowMoreUrl" title="@DisplayFormat.Count(Model.HiddenCount) more without liquidity data">Show more</a>
+                }
+            </p>
+            <p class="attribution">Value: verified versions only. 24h: median price change of the versions. Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+        </div>
     }
 </section>
 

@@ -1,12 +1,19 @@
 @model KpiTileModel
+@{
+    string hintClass = Model.HintClass == null ? "kpi-hint" : "kpi-hint " + Model.HintClass;
+}
 @if (Model.Href == null)
 {
     <div class="kpi">
         <span class="kpi-label">@Model.Label</span>
         <span class="kpi-value">@Model.Value</span>
-        @if (Model.Hint != null)
+        @if (Model.Hint != null && Model.HintHref != null)
         {
-            <span class="kpi-hint">@Model.Hint</span>
+            <a class="@hintClass" href="@Model.HintHref">@Model.Hint</a>
+        }
+        else if (Model.Hint != null)
+        {
+            <span class="@hintClass">@Model.Hint</span>
         }
     </div>
 }
@@ -17,7 +24,7 @@ else
         <span class="kpi-value">@Model.Value</span>
         @if (Model.Hint != null)
         {
-            <span class="kpi-hint">@Model.Hint</span>
+            <span class="@hintClass">@Model.Hint</span>
         }
     </a>
 }

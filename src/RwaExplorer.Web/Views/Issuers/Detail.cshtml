@@ -22,7 +22,7 @@ else
         new KpiTileModel("Value on Solana", a.TokenCount > a.TokensWithoutTrustedValue ? DisplayFormat.Usd(a.ValueUsd) : DisplayFormat.NotAvailable,
             a.TokensWithoutTrustedValue > 0 ? DisplayFormat.Count(a.TokensWithoutTrustedValue) + " tokens without a verified value left out" : "All tokens verified", "/about#value"),
         new KpiTileModel("DEX liquidity", DisplayFormat.Usd(a.LiquidityUsd), "Liquidity / value: " + DisplayFormat.Ratio(a.LiquidityRatio)),
-        new KpiTileModel("Tokens", DisplayFormat.Count(a.TokenCount), DisplayFormat.Count(a.RwaCount) + " RWAs", Links.Tokens("issuer", issuer.Id)),
+        new KpiTileModel("Tokens", DisplayFormat.Count(a.TokenCount), null, Links.Tokens("issuer", issuer.Id)),
         new KpiTileModel("Tradable", DisplayFormat.Count(a.TradableCount), "tokens with enough DEX liquidity", "/tokens?issuer=" + Uri.EscapeDataString(issuer.Id) + "&class=tradable"),
     };
 
@@ -76,6 +76,9 @@ else
                     </tbody>
                 </table>
             </div>
+            <div class="grid-footer">
+                <p class="list-count muted">@DisplayFormat.Count(Model.ByAssetType.Count) asset @(Model.ByAssetType.Count == 1 ? "type" : "types")</p>
+            </div>
         </section>
     </div>
 
@@ -84,8 +87,16 @@ else
             <h2>Tokens</h2>
             <input class="input" type="search" placeholder="Filter…" data-filter-for="issuer-tokens" aria-label="Filter tokens" />
         </div>
-        <partial name="_TokenTable" model="@(new TokenTableModel(Model.Rows, "issuer-tokens", false))" />
-        <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+        <partial name="_TokenTable" model="@(new TokenTableModel(Model.TableRows, "issuer-tokens", false))" />
+        <div class="grid-footer">
+            <p class="list-count muted"><span data-count-for="issuer-tokens" data-noun="tokens">@DisplayFormat.Count(Model.TableRows.Count) @(Model.TableRows.Count == 1 ? "token" : "tokens")</span>
+                @if (Model.HiddenCount > 0)
+                {
+                    <text>· </text><a href="@Model.ShowMoreUrl" title="@DisplayFormat.Count(Model.HiddenCount) more without liquidity data">Show more</a>
+                }
+            </p>
+            <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+        </div>
     </section>
 
     <script type="application/json" id="issuer-classes-data">@Json.Serialize(new

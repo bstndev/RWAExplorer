@@ -12,9 +12,9 @@
                 }
                 <th data-sort="text">Type</th>
                 <th data-sort="num" class="num">Price</th>
+                <th data-sort="num" class="num" title="Price change over the last 24 hours">24h</th>
                 <th data-sort="num" class="num">Value</th>
                 <th data-sort="num" class="num">Liquidity</th>
-                <th data-sort="num" class="num">24h</th>
                 <th data-sort="text">Liquidity class</th>
             </tr>
         </thead>
@@ -30,9 +30,9 @@
 @if (Model.ShowIssuer) { if (issuerKey == MarketAggregator.UnknownKey) {<td class="muted">Unknown</td>} else {<td><a href="@Links.Issuer(issuerKey)">@CatalogPresenter.IssuerLabel(issuerKey, row.IssuerName)</a></td>} }
 <td><a class="link-quiet" href="@Links.Tokens("type", row.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(row.AssetType)</a></td>
 <td class="num" data-value="@DisplayFormat.Raw(row.PriceUsd)">@CatalogFormat.Price(row.PriceUsd)</td>
+<td class="num @CatalogFormat.DeltaClass(row.PriceChange24hPct)" data-value="@DisplayFormat.Raw(row.PriceChange24hPct)">@DisplayFormat.Change(row.PriceChange24hPct)</td>
 @if (unverified) {<td class="num muted" data-value="" title="No global market cap to check this value: left out of totals">unverified</td>} else {<td class="num" data-value="@DisplayFormat.Raw(row.TrustedValueUsd)">@DisplayFormat.Usd(row.TrustedValueUsd)</td>}
 <td class="num" data-value="@DisplayFormat.Raw(row.UsableLiquidityUsd)">@DisplayFormat.Usd(row.UsableLiquidityUsd)</td>
-<td class="num @CatalogFormat.DeltaClass(row.PriceChange24hPct)" data-value="@DisplayFormat.Raw(row.PriceChange24hPct)">@DisplayFormat.Change(row.PriceChange24hPct)</td>
 <td data-value="@(row.LiquidityClass == LiquidityClass.NoData ? 4 : (int)row.LiquidityClass)"><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(row)" /></td>
 </tr>
             }

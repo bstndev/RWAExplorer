@@ -11,37 +11,30 @@ namespace RwaExplorer.Web.Controllers;
 /// <summary>Token list and token page.</summary>
 public sealed class TokensController : Controller
 {
-    /// <summary>History shown by the token chart (the page offers 7, 30 and 90 days).</summary>
-    private static readonly TimeSpan HistoryWindow = TimeSpan.FromDays(90);
-
-    /// <summary>Points per series sent to the browser; denser histories are thinned (points dropped, never invented).</summary>
-    private const int MaxChartPoints = 720;
-
     private readonly CatalogReader _reader;
     private readonly DepthService _depth;
     private readonly TokenPoolsReader _pools;
-    private readonly TimeProvider _time;
     private readonly ILogger<TokensController> _logger;
 
     public TokensController(
-        CatalogReader reader, DepthService depth, TokenPoolsReader pools, TimeProvider time, ILogger<TokensController> logger)
+        CatalogReader reader, DepthService depth, TokenPoolsReader pools, ILogger<TokensController> logger)
     {
         _reader = reader;
         _depth = depth;
         _pools = pools;
-        _time = time;
         _logger = logger;
     }
 
     /// <summary>
     /// Every Solana token, filtered by the query string so other pages can link to a subset:
     /// <c>/tokens?issuer=…&amp;rwa=…&amp;type=…&amp;class=tradable|thin|illiquid|nodata&amp;q=…</c>.
+    /// Tokens without liquidity data are left out unless <c>class=nodata</c> or <c>nodata=true</c> asks for them.
     /// Database only.
     /// </summary>
     [HttpGet("/tokens")]
     public async Task<IActionResult> Index(
         [FromQuery] string? issuer, [FromQuery] string? rwa, [FromQuery] string? type, [FromQuery(Name = "class")] string? liquidityClass,
-        [FromQuery] string? q, CancellationToken ct)
+        [FromQuery] string? q, [FromQuery(Name = NoDataVisibility.QueryKey)] string? nodata, CancellationToken ct)
     {
         IReadOnlyList<TokenStateRow> all = await _reader.LatestRowsAsync(ct);
         var filter = new TokenListFilter
@@ -54,6 +47,12 @@ public sealed class TokensController : Controller
         };
 
         IReadOnlyList<TokenStateRow> rows = TokenCatalog.Filter(all, filter);
+        bool showNoData = NoDataVisibility.IsShown(nodata);
+        int hiddenCount = 0;
+        if (filter.LiquidityClass == null && !showNoData)
+        {
+            rows = NoDataVisibility.Hide(rows, out hiddenCount);
+        }
 
         string? rwaName = null;
         if (filter.RwaId != null)
@@ -72,16 +71,20 @@ public sealed class TokensController : Controller
             CatalogPresenter.IssuerOptions(all),
             CatalogPresenter.AssetTypeOptions(all),
             CatalogPresenter.ClassOptions(all),
-            rwaName);
+            rwaName,
+            hiddenCount,
+            NoDataVisibility.ShowMoreUrl(Request),
+            showNoData);
         return View(model);
     }
 
     /// <summary>
-    /// One token. The database gives the KPIs, the history, the other versions and the stored depth; the pools come
+    /// One token. The database gives the KPIs, the other versions and the stored depth; the pools come
     /// live from the API (cached 10 min, "n/a" when unavailable). A stale depth is refreshed in the background.
     /// </summary>
     [HttpGet("/token/{mint}")]
-    public async Task<IActionResult> Detail(string mint, CancellationToken ct)
+    public async Task<IActionResult> Detail(
+        string mint, [FromQuery] string? depth, [FromQuery] string? pools, CancellationToken ct)
     {
         Token? token = await _reader.FindTokenAsync(mint, ct);
         if (token == null)
@@ -98,15 +101,16 @@ public sealed class TokensController : Controller
         TokenStateRow? state = all.FirstOrDefault(r => r.TokenId == token.Id);
         RwaVersionComparison versions = TokenCatalog.CompareVersions(all.Where(r => r.RwaId == token.RwaId));
 
-        DateTime from = _time.GetUtcNow().UtcDateTime - HistoryWindow;
-        IReadOnlyDictionary<int, IReadOnlyList<TokenHistoryPoint>> history =
-            await _reader.HistoryAsync(new[] { token.Id }, from, ct);
-        IReadOnlyList<TokenHistoryPoint> points = TokenHistoryPoint.Thin(history[token.Id], MaxChartPoints);
+        TokenDepth? tokenDepth = await _depth.GetForTokenAsync(token.Id, ct);
+        TokenPoolsResult tokenPools = await _pools.GetAsync(token.Address, ct);
 
-        TokenDepth? depth = await _depth.GetForTokenAsync(token.Id, ct);
-        TokenPoolsResult pools = await _pools.GetAsync(token.Address, ct);
+        return View(new TokenDetailModel(
+            token, state, versions, tokenDepth, tokenPools, _depth.MinLiquidityUsd, IsAll(depth), IsAll(pools)));
+    }
 
-        return View(new TokenDetailModel(token, state, versions, points, depth, pools, _depth.MinLiquidityUsd));
+    private static bool IsAll(string? value)
+    {
+        return string.Equals(value, "all", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? Blank(string? value)

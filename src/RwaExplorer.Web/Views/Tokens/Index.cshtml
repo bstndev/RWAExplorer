@@ -39,6 +39,10 @@
         </select>
         <input class="input filters-search" type="search" name="q" value="@f.Query" placeholder="Search token, RWA, issuer, mint…"
                aria-label="Search tokens" data-filter-for="tokens" />
+        @if (Model.ShowNoData)
+        {
+            <input type="hidden" name="@NoDataVisibility.QueryKey" value="true" />
+        }
         <button class="btn" type="submit">Apply</button>
         @if (!f.IsEmpty)
         {
@@ -46,22 +50,27 @@
         }
     </form>
 
-    <p class="muted list-count">
-        @DisplayFormat.Count(Model.Rows.Count) of @DisplayFormat.Count(Model.TotalCount) tokens
-        @if (f.RwaId != null)
-        {
-            <span class="chip">RWA: <a href="@Links.Rwa(f.RwaId)">@(Model.RwaName ?? f.RwaId)</a></span>
-        }
-    </p>
+    @if (f.RwaId != null)
+    {
+        <p class="list-count muted"><span class="chip chip-first">RWA: <a href="@Links.Rwa(f.RwaId)">@(Model.RwaName ?? f.RwaId)</a></span></p>
+    }
 
-    @if (Model.Rows.Count == 0)
+    @if (Model.Rows.Count == 0 && Model.HiddenCount == 0)
     {
         <partial name="_EmptyState" model="@(new EmptyStateModel("No token matches these filters.", "Clear filters", "/tokens"))" />
     }
     else
     {
         <partial name="_TokenTable" model="@(new TokenTableModel(Model.Rows, "tokens"))" />
-        <p class="attribution">Value: Solana supply × CoinGecko price, verified tokens only (<a href="/about#value">why some are left out</a>). Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+        <div class="grid-footer">
+            <p class="list-count muted"><span data-count-for="tokens" data-noun="tokens">@DisplayFormat.Count(Model.Rows.Count) of @DisplayFormat.Count(Model.TotalCount) tokens</span>
+                @if (Model.HiddenCount > 0)
+                {
+                    <text>· </text><a href="@Model.ShowMoreUrl" title="@DisplayFormat.Count(Model.HiddenCount) more without liquidity data">Show more</a>
+                }
+            </p>
+            <p class="attribution">Value: Solana supply × CoinGecko price, verified tokens only (<a href="/about#value">why some are left out</a>). Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+        </div>
     }
 </section>
 

@@ -85,22 +85,6 @@ else
         {
             string rwaWord = matrix.Rows.Count == 1 ? "RWA" : "RWAs";
             string issuerWord = Model.ColumnIndexes.Count == 1 ? "issuer" : "issuers";
-            <p class="muted mx-count">
-                @if (Model.HiddenRowCount > 0)
-                {
-                    <text>The @DisplayFormat.Count(Model.Rows.Count) largest of @DisplayFormat.Count(matrix.Rows.Count) @rwaWord</text>
-                }
-                else
-                {
-                    <text>@DisplayFormat.Count(matrix.Rows.Count) @rwaWord</text>
-                }
-                × @DisplayFormat.Count(Model.ColumnIndexes.Count) @issuerWord, largest verified value first.
-                @if (Model.HiddenRowCount > 0)
-                {
-                    <a href="@Model.ShowAllUrl">Show all</a>
-                }
-                Hover, focus or tap a cell for details.
-            </p>
 
             <div class="mx-wrap" tabindex="0" role="region" aria-label="RWA by issuer matrix, scrollable"
                  data-show-all-url="@(Model.HiddenRowCount > 0 ? Model.ShowAllUrl : null)">
@@ -152,10 +136,24 @@ else
                     </tbody>
                 </table>
             </div>
-            @if (Model.HiddenRowCount > 0)
-            {
-                <p class="mx-count"><a href="@Model.ShowAllUrl">Show the @DisplayFormat.Count(Model.HiddenRowCount) other @(Model.HiddenRowCount == 1 ? "RWA" : "RWAs")</a></p>
-            }
+            <div class="grid-footer">
+                <p class="list-count muted">
+                    @if (Model.HiddenRowCount > 0)
+                    {
+                        <text>The @DisplayFormat.Count(Model.Rows.Count) largest of @DisplayFormat.Count(matrix.Rows.Count) @rwaWord</text>
+                    }
+                    else
+                    {
+                        <text>@DisplayFormat.Count(matrix.Rows.Count) @rwaWord</text>
+                    }
+                    × @DisplayFormat.Count(Model.ColumnIndexes.Count) @issuerWord, largest verified value first
+                    @if (Model.HiddenRowCount > 0)
+                    {
+                        <text>· </text><a href="@Model.ShowAllUrl">Show more</a>
+                    }
+                </p>
+                <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+            </div>
         }
 
         <ul class="mx-legend" aria-label="Legend">
@@ -163,8 +161,8 @@ else
             <li><span class="mx-star" aria-hidden="true">★</span> most liquid version of the RWA on Solana</li>
             <li><span class="mx-swatch mx-swatch-none" aria-hidden="true"></span> No token from this issuer</li>
             <li><span class="mx-more">+n</span> more tokens from the same issuer</li>
+            <li>Hover, focus or tap a cell for details</li>
         </ul>
-        <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
     </section>
 }
 

@@ -114,7 +114,7 @@ code {
 }
 
 .muted { color: var(--muted); }
-.lead { color: var(--muted); font-size: 1.05rem; max-width: 60ch; }
+.lead { color: var(--muted); font-size: 1.05rem; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- Top bar and navigation ---------- */
@@ -919,6 +919,20 @@ select.input {
 .link-quiet { color: var(--text); }
 .link-quiet:hover { color: var(--accent-strong); }
 .list-count { margin: 0 0 0.5rem; font-size: 0.85rem; }
+
+/* Footer of a grid: item count and "Show more" on the left, attribution on the right. */
+.grid-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-top: 0.5rem;
+}
+
+.grid-footer .list-count,
+.grid-footer .attribution { margin: 0; }
+.grid-footer .attribution { margin-left: auto; }
 .filters-search { flex: 1 1 14rem; }
 
 .chip {
@@ -940,7 +954,34 @@ select.input {
 
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; min-width: 0; }
-.mint { word-break: break-all; }
+.mint { word-break: break-all; font-family: var(--mono); font-size: 0.9em; }
+
+/* Identity card: the mint address on the left, links and snapshot time on the right. */
+.identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 0.35rem 2rem;
+}
+
+.identity .facts { grid-template-columns: 1fr; gap: 0.1rem; align-content: start; }
+
+/* Click to copy (site.js). */
+.copyable {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: copy;
+}
+
+.copyable:hover { color: var(--accent-strong); }
+.copyable.is-copied::after { content: " Copied"; color: var(--up); font-family: inherit; }
+
+/* The liquidity badge sits on the title line. */
+.title-badge { font-size: 1rem; vertical-align: middle; }
+.chip-first { margin-left: 0; }
 
 .range { display: flex; gap: 0.25rem; }
 .range .btn { padding: 0.25rem 0.6rem; font-size: 0.85rem; font-weight: 500; }
@@ -987,6 +1028,7 @@ select.input {
 .toc { line-height: 1.9; }
 
 @media (max-width: 640px) {
+  .identity { grid-template-columns: 1fr; }
   .facts { grid-template-columns: 1fr; }
   .facts dt { margin-top: 0.35rem; }
   .cell-sub { max-width: 18ch; }

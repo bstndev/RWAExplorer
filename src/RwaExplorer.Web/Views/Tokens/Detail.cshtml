@@ -14,11 +14,18 @@
     List<RwaVersion> others = Model.Versions.Versions.Where(v => v.Token.TokenId != token.Id).ToList();
     TokenDepth? depth = Model.Depth;
     string missingDepthReason = CatalogPresenter.MissingDepthReason(Model.Versions.Versions, Model.DepthMinLiquidityUsd);
+    int preview = TokenDetailModel.PreviewPoolCount;
+
+    // "Show more" reloads the page with the pool list expanded; each list keeps the other one as it is.
+    string depthMoreUrl = Links.Token(token.Address) + "?depth=all" + (Model.ShowAllPools ? "&pools=all" : "") + "#depth";
+    string depthLessUrl = Links.Token(token.Address) + (Model.ShowAllPools ? "?pools=all" : "") + "#depth";
+    string poolsMoreUrl = Links.Token(token.Address) + "?pools=all" + (Model.ShowAllDepthPools ? "&depth=all" : "") + "#pools";
+    string poolsLessUrl = Links.Token(token.Address) + (Model.ShowAllDepthPools ? "?depth=all" : "") + "#pools";
 }
 
 <section class="page-head">
     <p class="breadcrumb"><a href="/tokens">Tokens</a> / <a href="@Links.Rwa(token.RwaId)">@rwaName</a></p>
-    <h1>@title</h1>
+    <h1>@title@if (s != null) {<text> </text><span class="title-badge"><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(s)" /></span>}</h1>
     <p class="lead">
         A Solana version of <a href="@Links.Rwa(token.RwaId)">@rwaName</a>
         @if (token.Issuer != null)
@@ -28,10 +35,6 @@
         @if (token.Rwa != null)
         {
             <text> · <a href="@Links.Tokens("type", token.Rwa.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(token.Rwa.AssetType)</a></text>
-        }
-        @if (s != null)
-        {
-            <text> · </text><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(s)" />
         }
     </p>
 </section>
@@ -93,50 +96,25 @@ else
 
 <section class="card">
     <h2>Identity</h2>
-    <dl class="facts">
-        <dt>Mint address</dt>
-        <dd><code class="mint">@token.Address</code></dd>
-        <dt>Links</dt>
-        <dd>
-            <a href="@Links.Solscan(token.Address)" target="_blank" rel="noopener">Solscan</a>
-            · <a href="@Links.CoinGecko(token.CoinGeckoCoinId, token.Address)" target="_blank" rel="noopener">@(string.IsNullOrWhiteSpace(token.CoinGeckoCoinId) ? "GeckoTerminal" : "CoinGecko")</a>
-            · <a href="@Links.MatrixRow(token.RwaId)">@rwaName in the matrix</a>
-        </dd>
-        @if (s != null)
-        {
-            <dt>Snapshot</dt>
-            <dd>@DisplayFormat.DateTimeUtc(s.SnapshotAtUtc)</dd>
-        }
-    </dl>
-</section>
-
-<section class="card">
-    <div class="card-head">
-        <h2>Price and value</h2>
-        <div class="range" role="group" aria-label="Period" data-range-for="token-history">
-            <button type="button" class="btn btn-ghost" data-days="7">7 d</button>
-            <button type="button" class="btn btn-ghost" data-days="30" aria-pressed="true">30 d</button>
-            <button type="button" class="btn btn-ghost" data-days="90">90 d</button>
-        </div>
+    <div class="identity">
+        <dl class="facts">
+            <dt>Mint address</dt>
+            <dd><button type="button" class="mint copyable" data-copy-text="@token.Address" title="Click to copy the mint address">@token.Address</button></dd>
+        </dl>
+        <dl class="facts">
+            <dt>Links</dt>
+            <dd>
+                <a href="@Links.Solscan(token.Address)" target="_blank" rel="noopener">Solscan</a>
+                · <a href="@Links.CoinGecko(token.CoinGeckoCoinId, token.Address)" target="_blank" rel="noopener">@(string.IsNullOrWhiteSpace(token.CoinGeckoCoinId) ? "GeckoTerminal" : "CoinGecko")</a>
+                · <a href="@Links.MatrixRow(token.RwaId)">@rwaName in the matrix</a>
+                @if (s != null)
+                {
+                    <text>· </text><span class="muted">Snapshot @DisplayFormat.DateTimeUtc(s.SnapshotAtUtc)</span>
+                }
+            </dd>
+        </dl>
     </div>
-    <p class="muted">One point per market sync. A missing sync leaves a gap; nothing is interpolated.</p>
-    <div class="grid-2" id="token-history">
-        <div>
-            <h3>Price</h3>
-            <div class="chart" data-series="price" data-format="usd"></div>
-        </div>
-        <div>
-            <h3>Verified value on Solana</h3>
-            <div class="chart" data-series="value" data-format="usd"></div>
-        </div>
-    </div>
-    <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
 </section>
-<script type="application/json" id="token-history-data">@Json.Serialize(new
-{
-    price = new[] { CatalogPresenter.Series(symbol, Model.History, p => p.PriceUsd) },
-    value = new[] { CatalogPresenter.Series(symbol, Model.History, p => p.ValueUsd) },
-})</script>
 
 <section class="card" id="depth">
     <h2>Market depth (±2%)</h2>
@@ -151,15 +129,32 @@ else
             and <strong>@DisplayFormat.Usd(depth.CostToMoveDown2PctUsd)</strong> of selling to push it down 2%,
             summed over @DisplayFormat.Count(depth.CountedPoolCount) of @DisplayFormat.Count(depth.PoolCount) pools (stale and anomalous pools left out).
         </p>
-        <p class="muted">Depth as of @DisplayFormat.DateTimeUtc(DateTime.SpecifyKind(depth.FetchedAtUtc, DateTimeKind.Utc)).</p>
         @if (depth.Pools.Count > 0)
         {
-            <partial name="_DepthPools" model="depth" />
+            IEnumerable<TokenDepthPool> shownDepthPools = depth.Pools;
+            if (!Model.ShowAllDepthPools)
+            {
+                shownDepthPools = depth.Pools.Take(preview);
+            }
+            <partial name="_DepthPools" model="shownDepthPools" />
         }
+        <div class="grid-footer">
+            <p class="list-count muted">@(Model.ShowAllDepthPools ? depth.Pools.Count : Math.Min(preview, depth.Pools.Count)) of @DisplayFormat.Count(depth.Pools.Count) pools
+                @if (depth.Pools.Count > preview && !Model.ShowAllDepthPools)
+                {
+                    <text>· </text><a href="@depthMoreUrl">Show more</a>
+                }
+                else if (depth.Pools.Count > preview)
+                {
+                    <text>· </text><a href="@depthLessUrl">Show less</a>
+                }
+            </p>
+            <p class="attribution">Depth as of @DisplayFormat.DateTimeUtc(DateTime.SpecifyKind(depth.FetchedAtUtc, DateTimeKind.Utc)). Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+        </div>
     }
 </section>
 
-<section class="card">
+<section class="card" id="pools">
     <h2>DEX pools</h2>
     @if (Model.Pools.Status == RwaExplorer.Infrastructure.Pools.TokenPoolsStatus.NotConfigured)
     {
@@ -175,15 +170,13 @@ else
     }
     else
     {
-        <p class="muted">
-            Live from GeckoTerminal, fetched @DisplayFormat.DateTimeUtc(Model.Pools.FetchedAtUtc!.Value)
-            @if (Model.Pools.IsFallback)
-            {
-                <text>(last known: the latest call failed)</text>
-            }
-        </p>
+        IReadOnlyList<RwaExplorer.Infrastructure.Pools.TokenPool> shownPools = Model.Pools.Pools;
+        if (!Model.ShowAllPools)
+        {
+            shownPools = Model.Pools.Pools.Take(preview).ToList();
+        }
         <div class="table-wrap">
-            <table class="table table-compact" id="pools" data-sortable>
+            <table class="table table-compact" id="pools-table" data-sortable>
                 <thead>
                     <tr>
                         <th data-sort="text">Pool</th>
@@ -193,7 +186,7 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (RwaExplorer.Infrastructure.Pools.TokenPool pool in Model.Pools.Pools)
+                    @foreach (RwaExplorer.Infrastructure.Pools.TokenPool pool in shownPools)
                     {
                         <tr>
                             <td>
@@ -214,6 +207,22 @@ else
                     }
                 </tbody>
             </table>
+        </div>
+        <div class="grid-footer">
+            <p class="list-count muted">@DisplayFormat.Count(shownPools.Count) of @DisplayFormat.Count(Model.Pools.Pools.Count) pools
+                @if (Model.Pools.Pools.Count > preview && !Model.ShowAllPools)
+                {
+                    <text>· </text><a href="@poolsMoreUrl">Show more</a>
+                }
+                else if (Model.Pools.Pools.Count > preview)
+                {
+                    <text>· </text><a href="@poolsLessUrl">Show less</a>
+                }
+            </p>
+            <p class="attribution">
+                Live from GeckoTerminal, fetched @DisplayFormat.DateTimeUtc(Model.Pools.FetchedAtUtc!.Value)@if (Model.Pools.IsFallback) {<text> (last known: the latest call failed)</text>}.
+                Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>
+            </p>
         </div>
     }
 </section>
@@ -268,12 +277,13 @@ else
                 </tbody>
             </table>
         </div>
+        <div class="grid-footer">
+            <p class="list-count muted"><span data-count-for="versions" data-noun="versions">@DisplayFormat.Count(others.Count) other @(others.Count == 1 ? "version" : "versions")</span></p>
+            <p class="attribution">Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+        </div>
     }
 </section>
 
 @section Scripts {
-    <script src="~/lib/chart.js/chart.umd.min.js" asp-append-version="true"></script>
-    <script src="~/js/charts.js" asp-append-version="true"></script>
     <script src="~/js/table.js" asp-append-version="true"></script>
-    <script src="~/js/catalog.js" asp-append-version="true"></script>
 }

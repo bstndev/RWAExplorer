@@ -34,4 +34,33 @@
   }
 
   setInterval(refreshFreshness, 60000);
+
+  // Click-to-copy: <button data-copy-text="...">. The button shows "Copied" for a moment.
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(area);
+      if (ok) { resolve(); } else { reject(new Error('copy failed')); }
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var node = e.target.closest ? e.target.closest('[data-copy-text]') : null;
+    if (!node) { return; }
+    copyText(node.getAttribute('data-copy-text')).then(function () {
+      node.classList.add('is-copied');
+      setTimeout(function () { node.classList.remove('is-copied'); }, 1500);
+    }, function () {});
+  });
 })();
