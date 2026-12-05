@@ -86,8 +86,7 @@ else
         {
             PulseDay pulse = Model.Pulse;
             string shareUrl = origin + PulseLinks.SharePath(pulse.Day);
-            <section class="card pulse-share" aria-labelledby="share-card">
-                <h2 id="share-card">Daily card</h2>
+            <section class="card pulse-share" aria-label="Share card">
                 <img class="pulse-card" src="@PulseLinks.ImagePath(pulse.Day)" width="@OgCardRenderer.Width" height="@OgCardRenderer.Height"
                      alt="@(pulse.Title): @DisplayFormat.Usd(pulse.ValueUsd) tokenized on Solana" loading="lazy" />
                 <div class="pulse-actions">
