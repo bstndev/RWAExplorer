@@ -1,0 +1,58 @@
+# systemd unit for RWA Explorer behind Nginx.
+# Installed by setup-server.sh to /etc/systemd/system/rwaexplorer.service.
+#
+# Layout:
+#   /opt/rwaexplorer/releases/<name>/   one folder per deployed build (read-only for the app)
+#   /opt/rwaexplorer/current            symlink to the live release
+#   /var/lib/rwaexplorer/               SQLite database, WAL, pre-migration backups, data-protection keys
+#   /etc/rwaexplorer/rwaexplorer.env    secrets (root only, chmod 600)
+
+[Unit]
+Description=RWA Explorer (ASP.NET Core)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rwaexplorer
+Group=rwaexplorer
+WorkingDirectory=/opt/rwaexplorer/current
+ExecStart=/usr/bin/dotnet /opt/rwaexplorer/current/RwaExplorer.Web.dll
+Restart=always
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=30
+SyslogIdentifier=rwaexplorer
+
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5080
+Environment=DOTNET_NOLOGO=1
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+# ASP.NET Core keeps its data-protection keys under $HOME/.aspnet.
+Environment=HOME=/var/lib/rwaexplorer
+Environment="ConnectionStrings__Default=Data Source=/var/lib/rwaexplorer/rwaexplorer.db"
+# API key, plan, sync switch, admin token.
+EnvironmentFile=/etc/rwaexplorer/rwaexplorer.env
+
+# Hardening: the app may only write to its data folder.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/rwaexplorer
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

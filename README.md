@@ -60,6 +60,25 @@ Each job records its last success and only runs when due, so restarts cost no AP
 **No extrapolation:** charts and indicators only use real data points. A missing day is shown as a gap, never
 as zero or an interpolated value; a day where too many tokens lack data is not published.
 
+## Self-hosting
+
+The live instance runs on an Ubuntu 24.04 server behind Nginx, as a hardened systemd service (dedicated user,
+read-only release folder, writable data folder only). Everything is in [`deploy/`](deploy/):
+
+| File | Role |
+|---|---|
+| `setup-server.sh` | One-time, re-runnable setup: .NET 10 runtime, `rwaexplorer` user, secrets file, systemd unit, Let's Encrypt certificate, Nginx site, daily SQLite backup |
+| `deploy.ps1` | Runs the tests, publishes, uploads a release; the server switches to it, checks `/health` and rolls back on failure |
+| `rwaexplorer.service`, `nginx/rwaexplorer.conf` | systemd unit and Nginx site (TLS, gzip, per-IP rate limit) |
+
+```powershell
+$env:RWAEXPLORER_SERVER = "root@your-server"
+./deploy/deploy.ps1 -Setup    # first time; then ./deploy/deploy.ps1
+```
+
+Secrets live in `/etc/rwaexplorer/rwaexplorer.env` on the server (API key, plan, `Sync__Enabled=true`, admin token).
+A `Dockerfile` and `docker-compose.yml` are also provided for a container setup.
+
 ## Tests
 
 ```bash
