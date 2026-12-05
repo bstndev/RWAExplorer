@@ -1,7 +1,7 @@
 @model TokenTableModel
 @* Token table of the token list and the issuer page. Sorting and the text filter come from table.js. *@
 <div class="table-wrap">
-    <table class="table" id="@Model.TableId" data-sortable>
+    <table class="table" id="@Model.TableId" data-sortable data-paginate>
         <thead>
             <tr>
                 <th data-sort="text">Token</th>

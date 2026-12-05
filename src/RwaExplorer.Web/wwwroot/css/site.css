@@ -1033,3 +1033,20 @@ select.input {
   .facts dt { margin-top: 0.35rem; }
   .cell-sub { max-width: 18ch; }
 }
+
+/* Page size and Previous / Next under a paginated table (table.js, data-paginate). */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.pager[hidden],
+.pager [hidden] { display: none; }
+.pager .pager-size { display: inline-flex; align-items: center; gap: 0.4rem; margin-right: auto; }
+.pager .btn { padding: 0.3rem 0.75rem; font-size: 0.85rem; font-weight: 500; }
+.pager .btn:disabled { opacity: 0.45; cursor: default; }
+.pager .btn-ghost:disabled:hover { background: transparent; }

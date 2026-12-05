@@ -6,12 +6,17 @@
 //     <td data-value="873200000">$873.2M</td>      raw value used for sorting; empty = missing ("n/a")
 //   <input data-filter-for="tokens">               keeps the rows whose text contains the query
 //   <span data-count-for="tokens" data-noun="tokens">  item count of the footer, kept in step with the filter
+//   <table data-paginate>                        shows 50 rows at a time (25 / 50 / 100 / All, remembered in this browser)
 //
 // Missing values always stay at the bottom, whatever the direction.
+// Sorting and filtering always work on every row of the table, not only on the page shown; without JS all rows show.
 (function () {
   'use strict';
 
   var EMPTY_ROW_CLASS = 'table-empty';
+  var PAGE_SIZES = [25, 50, 100, 0];   // 0 = all rows
+  var DEFAULT_PAGE_SIZE = 50;
+  var PAGE_SIZE_KEY = 'rwaexplorer.pageSize';
 
   function cellValue(row, index) {
     var cell = row.cells[index];
@@ -70,6 +75,128 @@
     for (var j = 0; j < indexed.length; j++) { tbody.appendChild(indexed[j].row); }
     var empty = tbody.querySelector('tr.' + EMPTY_ROW_CLASS);
     if (empty) { tbody.appendChild(empty); }
+
+    view(table).page = 1;
+    render(table);
+  }
+
+  // Per-table state: the text filter, the page shown and its size (0 = all rows).
+  function view(table) {
+    if (!table._view) { table._view = { query: '', page: 1, size: 0, pager: null }; }
+    return table._view;
+  }
+
+  function savedPageSize() {
+    try {
+      var size = parseInt(window.localStorage.getItem(PAGE_SIZE_KEY), 10);
+      if (PAGE_SIZES.indexOf(size) !== -1) { return size; }
+    } catch (e) { /* storage blocked: use the default */ }
+    return DEFAULT_PAGE_SIZE;
+  }
+
+  function savePageSize(size) {
+    try { window.localStorage.setItem(PAGE_SIZE_KEY, String(size)); } catch (e) { /* storage blocked: not remembered */ }
+  }
+
+  function count(n) { return n.toLocaleString('en-US'); }
+
+  // Applies the text filter and the page to the rows: a row shows when it matches and sits on the current page.
+  function render(table) {
+    var v = view(table);
+    var tbody = table.tBodies[0];
+    var rows = dataRows(tbody);
+    var matching = [];
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i]._filtered) { rows[i].hidden = true; } else { matching.push(rows[i]); }
+    }
+
+    var pages = v.size > 0 ? Math.max(1, Math.ceil(matching.length / v.size)) : 1;
+    if (v.page > pages) { v.page = pages; }
+    var from = v.size > 0 ? (v.page - 1) * v.size : 0;
+    var to = v.size > 0 ? Math.min(from + v.size, matching.length) : matching.length;
+    for (var j = 0; j < matching.length; j++) { matching[j].hidden = j < from || j >= to; }
+
+    var empty = matching.length === 0 ? emptyRow(table) : tbody.querySelector('tr.' + EMPTY_ROW_CLASS);
+    if (empty) { empty.hidden = matching.length > 0; }
+
+    updatePager(table, rows.length, pages);
+    updateCounts(table, matching.length, rows.length, from, to, v.query !== '');
+  }
+
+  function buildPager(table) {
+    var v = view(table);
+    var nav = document.createElement('nav');
+    nav.className = 'pager';
+    nav.setAttribute('aria-label', 'Pagination');
+    nav.hidden = true;
+
+    var label = document.createElement('label');
+    label.className = 'pager-size muted';
+    label.appendChild(document.createTextNode('Rows per page '));
+    var select = document.createElement('select');
+    select.className = 'input';
+    for (var i = 0; i < PAGE_SIZES.length; i++) {
+      var option = document.createElement('option');
+      option.value = String(PAGE_SIZES[i]);
+      option.textContent = PAGE_SIZES[i] === 0 ? 'All' : String(PAGE_SIZES[i]);
+      option.selected = PAGE_SIZES[i] === v.size;
+      select.appendChild(option);
+    }
+    label.appendChild(select);
+    select.addEventListener('change', function () {
+      v.size = parseInt(select.value, 10);
+      v.page = 1;
+      savePageSize(v.size);
+      render(table);
+    });
+
+    var previous = pagerButton('Previous', 'Previous page');
+    var next = pagerButton('Next', 'Next page');
+    var status = document.createElement('span');
+    status.className = 'pager-status muted';
+    status.setAttribute('aria-live', 'polite');
+    previous.addEventListener('click', function () { goTo(table, v.page - 1); });
+    next.addEventListener('click', function () { goTo(table, v.page + 1); });
+
+    nav.appendChild(label);
+    nav.appendChild(previous);
+    nav.appendChild(status);
+    nav.appendChild(next);
+    var wrap = table.parentNode;
+    wrap.parentNode.insertBefore(nav, wrap.nextSibling);
+    v.pager = { nav: nav, previous: previous, next: next, status: status };
+  }
+
+  function pagerButton(text, label) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-ghost';
+    button.textContent = text;
+    button.setAttribute('aria-label', label);
+    return button;
+  }
+
+  function goTo(table, page) {
+    view(table).page = page;
+    render(table);
+    // The pager sits under the rows: bring the top of the table back into view when it scrolled away.
+    var wrap = table.parentNode;
+    if (wrap.getBoundingClientRect().top < 0) { wrap.scrollIntoView(); }
+  }
+
+  // The pager shows as soon as the table has more rows than the smallest page size.
+  function updatePager(table, total, pages) {
+    var pager = view(table).pager;
+    if (!pager) { return; }
+    var v = view(table);
+    pager.nav.hidden = total <= PAGE_SIZES[0];
+    var paged = v.size > 0;
+    pager.previous.hidden = !paged;
+    pager.next.hidden = !paged;
+    pager.status.hidden = !paged;
+    pager.previous.disabled = v.page <= 1;
+    pager.next.disabled = v.page >= pages;
+    pager.status.textContent = 'Page ' + count(v.page) + ' of ' + count(pages);
   }
 
   function emptyRow(table) {
@@ -91,27 +218,31 @@
   function filter(table, query) {
     var needle = query.trim().toLowerCase();
     var rows = dataRows(table.tBodies[0]);
-    var visible = 0;
     for (var i = 0; i < rows.length; i++) {
-      var match = needle === '' || rows[i].textContent.toLowerCase().indexOf(needle) !== -1;
-      rows[i].hidden = !match;
-      if (match) { visible++; }
+      rows[i]._filtered = needle !== '' && rows[i].textContent.toLowerCase().indexOf(needle) === -1;
     }
-    emptyRow(table).hidden = visible > 0;
-    updateCounts(table, needle === '' ? -1 : visible, rows.length);
+    var v = view(table);
+    v.query = needle;
+    v.page = 1;
+    render(table);
   }
 
-  // The item count in the footer follows the text filter: "5 of 142 tokens". Without a filter it is the server's text.
+  // The item count in the footer follows the text filter and the page: "5 of 142 tokens", "51–100 of 142 tokens".
+  // With neither, it is the server's text.
   //   <span data-count-for="tokens" data-noun="tokens">142 of 1,203 tokens</span>
-  function updateCounts(table, visible, total) {
+  function updateCounts(table, matching, total, from, to, filtered) {
     var nodes = document.querySelectorAll('[data-count-for="' + table.id + '"]');
+    var paged = to - from < matching;
     for (var i = 0; i < nodes.length; i++) {
       var node = nodes[i];
       if (!node.hasAttribute('data-original')) { node.setAttribute('data-original', node.textContent); }
-      if (visible < 0) {
-        node.textContent = node.getAttribute('data-original');
+      var noun = node.getAttribute('data-noun');
+      if (paged) {
+        node.textContent = count(from + 1) + '–' + count(to) + ' of ' + count(matching) + ' ' + noun;
+      } else if (filtered) {
+        node.textContent = count(matching) + ' of ' + count(total) + ' ' + noun;
       } else {
-        node.textContent = visible + ' of ' + total + ' ' + node.getAttribute('data-noun');
+        node.textContent = node.getAttribute('data-original');
       }
     }
   }
@@ -120,6 +251,11 @@
     var tables = document.querySelectorAll('table[data-sortable]');
     for (var i = 0; i < tables.length; i++) {
       (function (table) {
+        if (table.hasAttribute('data-paginate') && table.tBodies.length) {
+          view(table).size = savedPageSize();
+          buildPager(table);
+          render(table);
+        }
         var headers = table.querySelectorAll('thead th[data-sort]');
         for (var h = 0; h < headers.length; h++) {
           (function (header) {
