@@ -7,8 +7,8 @@ public sealed record DashboardOptions
 {
     public static DashboardOptions Default { get; } = new DashboardOptions();
 
-    /// <summary>Most rows of each list (gainers, losers, high value / low liquidity). Default 5.</summary>
-    public int ListSize { get; init; } = 5;
+    /// <summary>Most rows of each list (gainers, losers, most liquid, most traded). Default 6.</summary>
+    public int ListSize { get; init; } = 6;
 
     /// <summary>
     /// Top movers: only tokens with at least this DEX liquidity on Solana compete, so a nearly empty pool cannot
@@ -22,8 +22,6 @@ public sealed record DashboardOptions
     /// </summary>
     public double MoverMaxAbsChangePct { get; init; } = 50;
 
-    /// <summary>High value / low liquidity: smallest verified Solana value of a token to list it. Default $1M.</summary>
-    public double HighValueMinUsd { get; init; } = 1_000_000;
 }
 
 /// <summary>Largest 24-hour price rises and falls.</summary>
@@ -35,14 +33,12 @@ public sealed record TopMovers(
     IReadOnlyList<TokenStateRow> Losers,
     int CandidateCount);
 
-/// <summary>Tokens worth a lot on Solana that cannot be traded in size.</summary>
-/// <param name="Top">Largest verified value first, at most <see cref="DashboardOptions.ListSize"/>.</param>
-/// <param name="MatchCount">Every token that matches the rule (not only the listed ones).</param>
-/// <param name="CombinedValueUsd">Verified value of all matching tokens.</param>
-public sealed record HighValueLowLiquidityList(
+/// <summary>Tokens ranked by one number on Solana DEXs (liquidity or 24 h volume).</summary>
+/// <param name="Top">Highest first, at most <see cref="DashboardOptions.ListSize"/>.</param>
+/// <param name="CandidateCount">Tokens with a known, positive value.</param>
+public sealed record TokenRanking(
     IReadOnlyList<TokenStateRow> Top,
-    int MatchCount,
-    double CombinedValueUsd);
+    int CandidateCount);
 
 /// <summary>Lists shown by the dashboard, computed from the latest token states. Pure and deterministic.</summary>
 public static class DashboardFacts
@@ -85,26 +81,35 @@ public static class DashboardFacts
     }
 
     /// <summary>
-    /// High value / low liquidity: tokens whose verified Solana value (status Ok or Capped) is at least
-    /// <see cref="DashboardOptions.HighValueMinUsd"/> and whose liquidity class is Thin or Illiquid, i.e. they have a
-    /// DEX pool, but it holds less than the Tradable floor, or less than the Tradable share of the value, or barely
-    /// trades. Tokens without any known pool (class No data) are left out: their liquidity is unknown, not low.
-    /// Sorted by verified value, largest first, then by token id.
+    /// Most liquid tokens: the largest DEX liquidity on Solana (<see cref="TokenStateRow.UsableLiquidityUsd"/>),
+    /// largest first, then by token id. Tokens without a known, positive liquidity are left out.
     /// </summary>
-    public static HighValueLowLiquidityList HighValueLowLiquidity(IEnumerable<TokenStateRow> tokens, DashboardOptions? options = null)
+    public static TokenRanking MostLiquid(IEnumerable<TokenStateRow> tokens, DashboardOptions? options = null)
+    {
+        return Rank(tokens, t => t.UsableLiquidityUsd, options);
+    }
+
+    /// <summary>
+    /// Most traded tokens: the largest 24-hour volume on Solana DEXs (<see cref="TokenStateRow.Volume24hUsd"/>),
+    /// largest first, then by token id. Tokens without a known, positive volume are left out.
+    /// </summary>
+    public static TokenRanking MostTraded(IEnumerable<TokenStateRow> tokens, DashboardOptions? options = null)
+    {
+        return Rank(tokens, t => t.Volume24hUsd, options);
+    }
+
+    private static TokenRanking Rank(IEnumerable<TokenStateRow> tokens, Func<TokenStateRow, double?> key, DashboardOptions? options)
     {
         ArgumentNullException.ThrowIfNull(tokens);
         DashboardOptions o = options ?? DashboardOptions.Default;
 
-        List<TokenStateRow> matches = tokens
-            .Where(t => t.LiquidityClass == LiquidityClass.Thin || t.LiquidityClass == LiquidityClass.Illiquid)
-            .Where(t => t.TrustedValueUsd != null && t.TrustedValueUsd.Value >= o.HighValueMinUsd)
-            .OrderByDescending(t => t.TrustedValueUsd!.Value)
+        List<TokenStateRow> candidates = tokens
+            .Where(t => key(t) != null && key(t)!.Value > 0)
+            .OrderByDescending(t => key(t)!.Value)
             .ThenBy(t => t.TokenId)
             .ToList();
 
-        double combined = matches.Sum(t => t.TrustedValueUsd!.Value);
-        return new HighValueLowLiquidityList(matches.Take(o.ListSize).ToList(), matches.Count, combined);
+        return new TokenRanking(candidates.Take(o.ListSize).ToList(), candidates.Count);
     }
 
     private static bool IsMoverCandidate(TokenStateRow token, DashboardOptions options)

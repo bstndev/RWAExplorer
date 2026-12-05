@@ -23,7 +23,6 @@ public static class DashboardKeyFacts
         AddIfNotNull(facts, LargestAssetType(summary));
         AddIfNotNull(facts, LiquidityCover(summary));
         AddIfNotNull(facts, TradableTokens(summary));
-        AddIfNotNull(facts, UnverifiedTokens(summary));
 
         if (facts.Count > MaxFacts)
         {
@@ -33,33 +32,27 @@ public static class DashboardKeyFacts
         return facts;
     }
 
-    /// <summary>"Stocks hold 62.1% of the verified value."</summary>
+    /// <summary>"Stocks hold 79.6% of the DEX liquidity." The asset type with the most DEX liquidity.</summary>
     public static MatrixInsight? LargestAssetType(MarketSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
-        double total = summary.Totals.ValueUsd;
+        double total = summary.Totals.LiquidityUsd;
         if (total <= 0)
         {
             return null;
         }
 
-        foreach (MarketAggregate type in summary.ByAssetType)
+        MarketAggregate? largest = summary.ByAssetType
+            .Where(type => type.Key != MarketAggregator.UnknownKey)
+            .OrderByDescending(type => type.LiquidityUsd)
+            .FirstOrDefault();
+        if (largest == null || largest.LiquidityUsd <= 0)
         {
-            if (type.Key == MarketAggregator.UnknownKey)
-            {
-                continue;
-            }
-
-            if (type.ValueUsd <= 0)
-            {
-                return null;
-            }
-
-            string text = DisplayFormat.AssetType(type.Key) + " hold " + DisplayFormat.Ratio(type.ValueUsd / total) + " of the verified value.";
-            return new MatrixInsight(text, Links.Tokens("type", type.Key));
+            return null;
         }
 
-        return null;
+        string text = DisplayFormat.AssetType(largest.Key) + " hold " + DisplayFormat.Ratio(largest.LiquidityUsd / total) + " of the DEX liquidity.";
+        return new MatrixInsight(text, Links.Tokens("type", largest.Key));
     }
 
     /// <summary>"DEX liquidity covers 4.2% of the verified value."</summary>
@@ -88,22 +81,6 @@ public static class DashboardKeyFacts
         string text = DisplayFormat.Count(totals.TradableCount) + " of " + DisplayFormat.Count(totals.TokenCount)
             + " tokens " + (totals.TradableCount == 1 ? "is" : "are") + " Tradable: deep enough to absorb a trade.";
         return new MatrixInsight(text, Links.Tokens("class", LiquidityText.CssClass(LiquidityClass.Tradable)));
-    }
-
-    /// <summary>"8 tokens have no verified value and are left out of the totals."</summary>
-    public static MatrixInsight? UnverifiedTokens(MarketSummary summary)
-    {
-        ArgumentNullException.ThrowIfNull(summary);
-        int count = summary.Totals.TokensWithoutTrustedValue;
-        if (count == 0)
-        {
-            return null;
-        }
-
-        string text = count == 1
-            ? "1 token has no verified value and is left out of the totals."
-            : DisplayFormat.Count(count) + " tokens have no verified value and are left out of the totals.";
-        return new MatrixInsight(text, "/about#value");
     }
 
     private static void AddIfNotNull(List<MatrixInsight> facts, MatrixInsight? fact)

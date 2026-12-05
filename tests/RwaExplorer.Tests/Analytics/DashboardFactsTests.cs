@@ -85,54 +85,34 @@ public class DashboardMoversTests
     }
 }
 
-public class DashboardHighValueLowLiquidityTests
+public class DashboardMostLiquidTests
 {
     [Fact]
-    public void Lists_verified_high_value_tokens_that_are_thin_or_illiquid_largest_first()
+    public void Lists_tokens_by_liquidity_largest_first_and_skips_unknown()
     {
-        HighValueLowLiquidityList list = DashboardFacts.HighValueLowLiquidity(new[]
+        TokenRanking list = DashboardFacts.MostLiquid(new[]
         {
-            TokenTestData.Token(1, value: 2_000_000, cls: LiquidityClass.Thin),
-            TokenTestData.Token(2, value: 5_000_000, cls: LiquidityClass.Illiquid),
-            TokenTestData.Token(3, value: 9_000_000, cls: LiquidityClass.Tradable),
-            TokenTestData.Token(4, value: 8_000_000, cls: LiquidityClass.NoData, liquidity: null),
-            TokenTestData.Token(5, value: 999_999, cls: LiquidityClass.Illiquid),
-            TokenTestData.Token(6, value: 1_000_000, cls: LiquidityClass.Illiquid, status: ValueStatus.Capped),
+            TokenTestData.Token(1, liquidity: 2_000_000),
+            TokenTestData.Token(2, liquidity: 5_000_000),
+            TokenTestData.Token(3, liquidity: null),
+            TokenTestData.Token(4, liquidity: 0),
         });
 
-        Assert.Equal("2, 1, 6", DashboardTestIds.Of(list.Top));
-        Assert.Equal(3, list.MatchCount);
-        Assert.Equal(8_000_000, list.CombinedValueUsd);
+        Assert.Equal("2, 1", DashboardTestIds.Of(list.Top));
+        Assert.Equal(2, list.CandidateCount);
     }
 
     [Fact]
-    public void Unverified_or_unusable_values_never_count()
+    public void Only_the_first_rows_are_listed_but_all_candidates_are_counted()
     {
-        HighValueLowLiquidityList list = DashboardFacts.HighValueLowLiquidity(new[]
-        {
-            TokenTestData.Token(1, value: 50_000_000, cls: LiquidityClass.Illiquid, status: ValueStatus.Unverified),
-            TokenTestData.Token(2, value: 50_000_000, cls: LiquidityClass.Illiquid, status: ValueStatus.NoData),
-            TokenTestData.Token(3, value: double.NaN, cls: LiquidityClass.Illiquid),
-            TokenTestData.Token(4, value: null, cls: LiquidityClass.Thin),
-        });
-
-        Assert.Empty(list.Top);
-        Assert.Equal(0, list.MatchCount);
-        Assert.Equal(0, list.CombinedValueUsd);
-    }
-
-    [Fact]
-    public void Only_the_first_rows_are_listed_but_all_matches_are_counted()
-    {
-        TokenStateRow[] tokens = Enumerable.Range(1, 7)
-            .Select(i => TokenTestData.Token(i, value: 1_000_000 * i, cls: LiquidityClass.Illiquid))
+        TokenStateRow[] tokens = Enumerable.Range(1, 8)
+            .Select(i => TokenTestData.Token(i, liquidity: 100_000 * i))
             .ToArray();
 
-        HighValueLowLiquidityList list = DashboardFacts.HighValueLowLiquidity(tokens);
+        TokenRanking list = DashboardFacts.MostLiquid(tokens);
 
-        Assert.Equal("7, 6, 5, 4, 3", DashboardTestIds.Of(list.Top));
-        Assert.Equal(7, list.MatchCount);
-        Assert.Equal(28_000_000, list.CombinedValueUsd);
+        Assert.Equal("8, 7, 6, 5, 4, 3", DashboardTestIds.Of(list.Top));
+        Assert.Equal(8, list.CandidateCount);
     }
 }
 

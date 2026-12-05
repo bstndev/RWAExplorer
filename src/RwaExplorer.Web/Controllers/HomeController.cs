@@ -29,7 +29,8 @@ public class HomeController : Controller
         var model = new HomeIndexModel(
             summary,
             DashboardFacts.Movers(tokens, options),
-            DashboardFacts.HighValueLowLiquidity(tokens, options),
+            DashboardFacts.MostLiquid(tokens, options),
+            DashboardFacts.MostTraded(tokens, options),
             options,
             MatrixInsights.Build(MatrixBuilder.Facts(tokens)));
         return View(model);

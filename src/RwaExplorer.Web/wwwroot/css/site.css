@@ -461,6 +461,11 @@ main.shell {
   align-items: start;
 }
 
+/* Sections of a row all as tall as the tallest one. */
+.cols--stretch {
+  align-items: stretch;
+}
+
 .cols > .section {
   margin-bottom: 0;
 }
@@ -1477,7 +1482,14 @@ a.kpi__sub {
 }
 
 .class-legend--list li {
-  grid-template-columns: 6.5rem minmax(0, 1fr);
+  grid-template-columns: 6.5rem 3.5rem minmax(0, 1fr);
+}
+
+/* Definition kept on the line of its badge; the full text is in the title. */
+.class-legend--one-line .class-legend__text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .class-legend .num {

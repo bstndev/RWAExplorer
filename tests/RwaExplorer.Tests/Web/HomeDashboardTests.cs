@@ -15,7 +15,8 @@ internal static class HomeModelTestData
         return new HomeIndexModel(
             summary,
             DashboardFacts.Movers(tokens),
-            DashboardFacts.HighValueLowLiquidity(tokens),
+            DashboardFacts.MostLiquid(tokens),
+            DashboardFacts.MostTraded(tokens),
             DashboardOptions.Default,
             MatrixInsights.Build(MatrixBuilder.Facts(tokens)));
     }
@@ -26,7 +27,8 @@ internal static class HomeModelTestData
         return new HomeIndexModel(
             summary,
             DashboardFacts.Movers(Array.Empty<TokenStateRow>()),
-            DashboardFacts.HighValueLowLiquidity(Array.Empty<TokenStateRow>()),
+            DashboardFacts.MostLiquid(Array.Empty<TokenStateRow>()),
+            DashboardFacts.MostTraded(Array.Empty<TokenStateRow>()),
             DashboardOptions.Default,
             Array.Empty<MatrixInsight>());
     }
@@ -79,9 +81,6 @@ public class HomeDashboardTests
     {
         HomeIndexModel model = HomeModelTestData.Model(Array.Empty<TokenStateRow>());
 
-        Assert.Contains("$1M", model.LowLiquidityRule, StringComparison.Ordinal);
-        Assert.Contains("$50k", model.LowLiquidityRule, StringComparison.Ordinal);
-        Assert.Contains("2.0%", model.LowLiquidityRule, StringComparison.Ordinal);
         Assert.Contains("$50k", model.MoversRule, StringComparison.Ordinal);
         Assert.Contains("±50%", model.MoversRule, StringComparison.Ordinal);
         Assert.False(model.HasMovers);

@@ -5,18 +5,19 @@ using RwaExplorer.Web.Formatting;
 namespace RwaExplorer.Web.Models;
 
 /// <summary>
-/// Dashboard: key figures, liquidity by asset type, liquidity reality check, key facts (matrix facts and
-/// market mix) and top movers.
+/// Dashboard: key figures, key facts (matrix facts and market mix), liquidity by asset type, liquidity classes,
+/// top movers and most liquid tokens.
 /// </summary>
 /// <param name="Summary">Totals of the latest market state.</param>
 /// <param name="Movers">Top 24-hour gainers and losers.</param>
-/// <param name="LowLiquidity">Tokens with a high verified value but Thin or Illiquid DEX liquidity.</param>
-/// <param name="Options">Thresholds the two lists were built with (quoted in the captions).</param>
+/// <param name="MostLiquid">Tokens with the deepest DEX liquidity.</param>
+/// <param name="Options">Thresholds the lists were built with (quoted in the captions).</param>
 /// <param name="MarketFacts">Key facts of the RWA × issuer matrix (whole market), each linking to the matrix.</param>
 public sealed record HomeIndexModel(
     MarketSummary Summary,
     TopMovers Movers,
-    HighValueLowLiquidityList LowLiquidity,
+    TokenRanking MostLiquid,
+    TokenRanking MostTraded,
     DashboardOptions Options,
     IReadOnlyList<MatrixInsight> MarketFacts)
 {
@@ -39,9 +40,9 @@ public sealed record HomeIndexModel(
 
             return new List<KpiTileModel>
             {
-                new KpiTileModel("Tokenized value", DisplayFormat.Usd(t.ValueUsd), valueHint, "/tokens"),
                 new KpiTileModel("Onchain liquidity", DisplayFormat.Usd(t.LiquidityUsd),
                     "Liquidity / value: " + DisplayFormat.Ratio(t.LiquidityRatio), "/tokens"),
+                new KpiTileModel("Tokenized value", DisplayFormat.Usd(t.ValueUsd), valueHint, "/tokens"),
                 new KpiTileModel("RWAs", DisplayFormat.Count(t.RwaCount), null, "/rwas"),
                 new KpiTileModel("Issuers", DisplayFormat.Count(t.IssuerCount), null, "/issuers"),
                 new KpiTileModel("Tokens", DisplayFormat.Count(t.TokenCount), null, "/tokens"),
@@ -75,29 +76,26 @@ public sealed record HomeIndexModel(
         }
     }
 
-    /// <summary>The rule behind the high value / low liquidity list, with its thresholds.</summary>
-    public string LowLiquidityRule
+    /// <summary>The rule behind the most liquid list.</summary>
+    public string MostLiquidRule
     {
-        get
-        {
-            LiquidityThresholds t = LiquidityThresholds.Default;
-            return "Tokens worth at least " + DisplayFormat.UsdRound(Options.HighValueMinUsd)
-                + " (verified value) whose liquidity class is Thin or Illiquid: their Solana DEX pools hold less than "
-                + DisplayFormat.UsdRound(t.TradableMinLiquidityUsd) + ", or less than " + DisplayFormat.Ratio(t.TradableMinRatio)
-                + " of the value, or trade under " + DisplayFormat.UsdRound(t.MinVolume24hUsd)
-                + " a day. Tokens with no known pool are left out.";
-        }
+        get { return "Tokens with the most DEX liquidity on Solana, all pools added up."; }
     }
 
-    /// <summary>"7 tokens match, $210.4M of value combined."</summary>
-    public string LowLiquidityTotal
+    /// <summary>The rule behind the most traded list.</summary>
+    public string MostTradedRule
     {
-        get
-        {
-            int count = LowLiquidity.MatchCount;
-            string tokens = count == 1 ? "1 token matches" : DisplayFormat.Count(count) + " tokens match";
-            return tokens + ", " + DisplayFormat.Usd(LowLiquidity.CombinedValueUsd) + " of value combined.";
-        }
+        get { return "Tokens with the most 24 h trading volume on Solana DEXs."; }
+    }
+
+    public bool HasMostLiquid
+    {
+        get { return MostLiquid.Top.Count > 0; }
+    }
+
+    public bool HasMostTraded
+    {
+        get { return MostTraded.Top.Count > 0; }
     }
 
     /// <summary>The rule behind the top movers, with its thresholds.</summary>
