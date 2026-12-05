@@ -266,6 +266,37 @@ public class PulseServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Latest_read_is_that_of_the_latest_snapshot_day()
+    {
+        await using AppDbContext db = _database.NewContext();
+
+        PulseDay? read = await NewService(db).LatestAsync(Midnight.AddHours(5));
+
+        Assert.NotNull(read);
+        Assert.Equal(Day, read.Day);
+    }
+
+    [Fact]
+    public async Task Latest_read_steps_back_to_the_last_day_with_data_after_a_sync_gap()
+    {
+        await using AppDbContext db = _database.NewContext();
+
+        // Next sync two days later: at the two midnights in between, the last snapshot (4 Dec 05:00) is too old.
+        PulseDay? read = await NewService(db).LatestAsync(Midnight.AddDays(2).AddHours(10));
+
+        Assert.NotNull(read);
+        Assert.Equal(Day, read.Day);
+    }
+
+    [Fact]
+    public async Task Latest_read_is_null_when_no_recent_day_has_data()
+    {
+        await using AppDbContext db = _database.NewContext();
+
+        Assert.Null(await NewService(db).LatestAsync(Midnight.AddDays(PulseService.MaxDaysBack + 3)));
+    }
+
+    [Fact]
     public void Latest_day_is_the_day_of_the_latest_snapshot()
     {
         Assert.Equal(Day, PulseService.LatestDay(Midnight.AddHours(23)));

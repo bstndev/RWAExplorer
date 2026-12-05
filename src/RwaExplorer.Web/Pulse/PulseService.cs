@@ -43,6 +43,29 @@ public sealed class PulseService
         return pulse;
     }
 
+    /// <summary>Most days the dashboard steps back to find a day with a read.</summary>
+    public const int MaxDaysBack = 7;
+
+    /// <summary>
+    /// The read the dashboard shows: that of the day of the latest snapshot, or, when no snapshot is close enough
+    /// to that day's midnight (syncs stopped or irregular), of the most recent earlier day that has one, up to
+    /// <see cref="MaxDaysBack"/> days back. Null when none has.
+    /// </summary>
+    public async Task<PulseDay?> LatestAsync(DateTime latestSnapshotUtc, CancellationToken ct = default)
+    {
+        DateOnly day = LatestDay(latestSnapshotUtc);
+        for (int back = 0; back <= MaxDaysBack; back++)
+        {
+            PulseDay? pulse = await ForDayAsync(day.AddDays(-back), ct).ConfigureAwait(false);
+            if (pulse != null)
+            {
+                return pulse;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>00:00 UTC on <paramref name="day"/>.</summary>
     public static DateTime StartUtc(DateOnly day)
     {

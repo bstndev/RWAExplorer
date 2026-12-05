@@ -34,12 +34,11 @@ public class HomeController : Controller
         PulseDay? shared = null;
         if (tokens.Count > 0)
         {
-            DateOnly latest = PulseService.LatestDay(tokens.Max(t => t.SnapshotAtUtc));
-            pulse = await _pulse.ForDayAsync(latest, ct);
+            pulse = await _pulse.LatestAsync(tokens.Max(t => t.SnapshotAtUtc), ct);
             shared = pulse;
 
             DateOnly asked;
-            if (PulseLinks.TryParseDay(d, out asked) && asked < latest)
+            if (pulse != null && PulseLinks.TryParseDay(d, out asked) && asked < pulse.Day)
             {
                 PulseDay? older = await _pulse.ForDayAsync(asked, ct);
                 if (older != null)
