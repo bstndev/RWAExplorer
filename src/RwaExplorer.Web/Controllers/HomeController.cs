@@ -21,7 +21,7 @@ public class HomeController : Controller
 
     /// <summary>
     /// Dashboard. Reads the database only, never the API: one query for the latest state of every Solana token,
-    /// from which the totals and the lists are computed in memory, plus the daily read ("This week on Solana").
+    /// from which the totals and the lists are computed in memory, plus the daily read (share card and key facts).
     /// <c>?d=2026-12-05</c> (a shared link) only changes the preview tags, to that day's share card.
     /// </summary>
     public async Task<IActionResult> Index([FromQuery(Name = PulseLinks.DayKey)] string? d, CancellationToken ct)

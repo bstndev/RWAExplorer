@@ -24,26 +24,8 @@
             {
                 <input type="hidden" name="rwa" value="@f.RwaId" />
             }
-            <label class="field">
-                <span class="field__label">Issuer</span>
-                <select class="input" name="issuer">
-                    <option value="">All issuers</option>
-                    @foreach (FilterOption o in Model.Issuers)
-                    {
-                        <option value="@o.Value" selected="@(string.Equals(o.Value, f.IssuerId, StringComparison.OrdinalIgnoreCase))">@o.Label (@DisplayFormat.Count(o.Count))</option>
-                    }
-                </select>
-            </label>
-            <label class="field">
-                <span class="field__label">Asset type</span>
-                <select class="input" name="type">
-                    <option value="">All asset types</option>
-                    @foreach (FilterOption o in Model.AssetTypes)
-                    {
-                        <option value="@o.Value" selected="@(string.Equals(o.Value, f.AssetType, StringComparison.OrdinalIgnoreCase))">@o.Label (@DisplayFormat.Count(o.Count))</option>
-                    }
-                </select>
-            </label>
+            <partial name="_MultiFilter" model="@(new MultiFilterModel("issuer", "Issuer", "All issuers", Model.Issuers, f.IssuerIds))" />
+            <partial name="_MultiFilter" model="@(new MultiFilterModel("type", "Asset type", "All asset types", Model.AssetTypes, f.AssetTypes))" />
             <label class="field field--grow">
                 <span class="field__label">Search</span>
                 <input class="input" type="search" name="q" value="@f.Query" placeholder="Token, RWA, issuer, mint…" data-filter-for="tokens" />
@@ -64,13 +46,12 @@
                     }
                 </div>
             </fieldset>
-            <div class="actions">
-                <button class="btn btn--primary" type="submit">Apply</button>
-                @if (!f.IsEmpty)
-                {
+            @if (!f.IsEmpty)
+            {
+                <div class="actions">
                     <a class="btn" href="/tokens">Clear filters</a>
-                }
-            </div>
+                </div>
+            }
         </form>
 
         @if (f.RwaId != null)

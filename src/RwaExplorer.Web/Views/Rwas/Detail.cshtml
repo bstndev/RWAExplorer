@@ -55,7 +55,7 @@ else
         </header>
         <div class="section__body">
             <div class="table-wrap" role="region" tabindex="0" aria-label="Versions (scrolls sideways)">
-                <table class="data" id="versions" data-sortable>
+                <table class="data" id="versions" data-sortable data-paginate>
                     <caption class="sr-only">Solana versions of @rwa.Name</caption>
                     <thead>
                         <tr>
@@ -64,7 +64,7 @@ else
                             <th scope="col" data-sort="num" class="is-num">Price</th>
                             <th scope="col" data-sort="num" class="is-num" title="(price − median of the versions) / median">vs median</th>
                             <th scope="col" data-sort="num" class="is-num">Value</th>
-                            <th scope="col" data-sort="num" class="is-num">Liquidity</th>
+                            <th scope="col" data-sort="num" data-sort-default class="is-num">Liquidity</th>
                             <th scope="col" data-sort="num" class="is-num" title="Cost to move the price up 2% / down 2%">±2% depth</th>
                             <th scope="col" data-sort="text">Liquidity class</th>
                         </tr>

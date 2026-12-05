@@ -52,9 +52,9 @@ public class TokenCatalogTests
 
         IReadOnlyList<TokenStateRow> kept = TokenCatalog.Filter(rows, new TokenListFilter
         {
-            IssuerId = "XSTOCKS",
+            IssuerIds = new List<string> { "XSTOCKS" },
             LiquidityClass = LiquidityClass.Tradable,
-            AssetType = "Stock",
+            AssetTypes = new List<string> { "Stock" },
         });
 
         Assert.Equal("1", string.Join(",", kept.Select(r => r.TokenId)));
@@ -62,12 +62,22 @@ public class TokenCatalogTests
     }
 
     [Fact]
+    public void Several_issuers_match_any_of_them()
+    {
+        var rows = new[] { Row(1, issuerId: "xstocks"), Row(2, issuerId: "ondo"), Row(3, issuerId: "paxos") };
+
+        IReadOnlyList<TokenStateRow> kept = TokenCatalog.Filter(rows, new TokenListFilter { IssuerIds = new List<string> { "ondo", "paxos" } });
+
+        Assert.Equal("2,3", string.Join(",", kept.Select(r => r.TokenId).OrderBy(id => id)));
+    }
+
+    [Fact]
     public void Unknown_issuer_and_asset_type_have_their_own_key()
     {
         var rows = new[] { Row(1, issuerId: null, assetType: null), Row(2) };
 
-        Assert.Equal(1, TokenCatalog.Filter(rows, new TokenListFilter { IssuerId = MarketAggregator.UnknownKey }).Single().TokenId);
-        Assert.Equal(1, TokenCatalog.Filter(rows, new TokenListFilter { AssetType = MarketAggregator.UnknownKey }).Single().TokenId);
+        Assert.Equal(1, TokenCatalog.Filter(rows, new TokenListFilter { IssuerIds = new List<string> { MarketAggregator.UnknownKey } }).Single().TokenId);
+        Assert.Equal(1, TokenCatalog.Filter(rows, new TokenListFilter { AssetTypes = new List<string> { MarketAggregator.UnknownKey } }).Single().TokenId);
     }
 
     [Fact]

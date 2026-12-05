@@ -22,16 +22,32 @@ public sealed class RwasController : Controller
         _logger = logger;
     }
 
-    /// <summary>Every RWA tokenized on Solana; <c>?type=stock</c> keeps one asset type.</summary>
+    /// <summary>
+    /// Every RWA tokenized on Solana; <c>?type=stock&amp;type=bond</c> keeps those asset types,
+    /// <c>?class=tradable|thin|illiquid|nodata</c> keeps the RWAs whose best class is that one.
+    /// </summary>
     [HttpGet("/rwas")]
-    public async Task<IActionResult> Index([FromQuery] string? type, CancellationToken ct)
+    public async Task<IActionResult> Index(
+        [FromQuery] string[]? type, [FromQuery(Name = "class")] string? liquidityClass, CancellationToken ct)
     {
         IReadOnlyList<TokenStateRow> all = await _reader.LatestRowsAsync(ct);
-        string? assetType = string.IsNullOrWhiteSpace(type) ? null : type.Trim();
-        IReadOnlyList<TokenStateRow> rows = all;
-        if (assetType != null)
+        var assetTypes = new List<string>();
+        if (type != null)
         {
-            rows = TokenCatalog.Filter(all, new TokenListFilter { AssetType = assetType });
+            foreach (string value in type)
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    assetTypes.Add(value.Trim());
+                }
+            }
+        }
+
+        LiquidityClass? wantedClass = TokenCatalog.ParseClass(liquidityClass);
+        IReadOnlyList<TokenStateRow> rows = all;
+        if (assetTypes.Count > 0)
+        {
+            rows = TokenCatalog.Filter(all, new TokenListFilter { AssetTypes = assetTypes });
         }
 
         MarketSummary summary = MarketAggregator.Summarize(rows.Select(r => r.ToMarketRow()));
@@ -39,17 +55,32 @@ public sealed class RwasController : Controller
             .GroupBy(r => r.RwaId, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
 
-        var items = new List<RwaListItem>();
+        var candidates = new List<RwaListItem>();
         foreach (MarketAggregate aggregate in summary.ByRwa)
         {
             List<TokenStateRow> versions = byRwa[aggregate.Key];
             TokenStateRow first = versions[0];
-            items.Add(new RwaListItem(
+            candidates.Add(new RwaListItem(
                 aggregate.Key, first.RwaName, first.RwaSymbol, first.AssetType, aggregate,
                 TokenCatalog.MedianChange24hPct(versions), TokenCatalog.BestClass(versions)));
         }
 
-        return View(new RwaListModel(items, assetType, CatalogPresenter.AssetTypeOptions(all)));
+        var classes = new[] { LiquidityClass.Tradable, LiquidityClass.Thin, LiquidityClass.Illiquid, LiquidityClass.NoData };
+        var classOptions = new List<FilterOption>();
+        foreach (LiquidityClass c in classes)
+        {
+            classOptions.Add(new FilterOption(
+                TokenCatalog.ClassKey(c), LiquidityText.Label(c), candidates.Count(i => i.BestClass == c)));
+        }
+
+        List<RwaListItem> items = candidates;
+        if (wantedClass != null)
+        {
+            items = candidates.Where(i => i.BestClass == wantedClass.Value).ToList();
+        }
+
+        return View(new RwaListModel(
+            items, assetTypes, wantedClass, CatalogPresenter.AssetTypeOptions(all), classOptions));
     }
 
     /// <summary>One RWA: its Solana versions side by side, with their ±2 % depth.</summary>

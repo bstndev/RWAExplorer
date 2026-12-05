@@ -50,7 +50,7 @@
   /* Liquidity classes: aliases of the status colours, never a hue of their own */
   --color-class-tradable: var(--color-positive);
   --color-class-tradable-bg: var(--color-positive-bg);
-  --color-class-thin: var(--color-warning);
+  --color-class-thin: #e8820c;
   --color-class-thin-bg: var(--color-warning-bg);
   --color-class-illiquid: var(--color-negative);
   --color-class-illiquid-bg: var(--color-negative-bg);

@@ -64,8 +64,17 @@ public sealed record RwaListItem(
 /// <summary>/rwas</summary>
 public sealed record RwaListModel(
     IReadOnlyList<RwaListItem> Items,
-    string? AssetType,
-    IReadOnlyList<FilterOption> AssetTypes);
+    IReadOnlyList<string> SelectedTypes,
+    LiquidityClass? LiquidityClass,
+    IReadOnlyList<FilterOption> AssetTypes,
+    IReadOnlyList<FilterOption> Classes)
+{
+    /// <summary>True when at least one filter is applied.</summary>
+    public bool IsFiltered
+    {
+        get { return SelectedTypes.Count > 0 || LiquidityClass != null; }
+    }
+}
 
 /// <summary>/rwa/{id}</summary>
 /// <param name="Aggregate">Totals of the RWA's Solana tokens; null when it has none.</param>
@@ -107,3 +116,51 @@ public sealed record AboutModel(
 /// <param name="Domain">Domain of the site (contact address); from configuration, else the request host.</param>
 /// <param name="HostName">Hosting provider; null when not configured.</param>
 public sealed record LegalModel(string Domain, string? HostName);
+
+/// <summary>A drop-down of check boxes for one query string parameter (several values allowed).</summary>
+/// <param name="Name">Query string parameter.</param>
+/// <param name="AllLabel">Text shown when nothing is checked ("All issuers").</param>
+public sealed record MultiFilterModel(
+    string Name, string Label, string AllLabel, IReadOnlyList<FilterOption> Options, IReadOnlyList<string> Selected)
+{
+    public bool IsSelected(string value)
+    {
+        foreach (string s in Selected)
+        {
+            if (string.Equals(s, value, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The button text: the all-label, the single label, or a count.</summary>
+    public string Summary
+    {
+        get
+        {
+            var labels = new List<string>();
+            foreach (FilterOption o in Options)
+            {
+                if (IsSelected(o.Value))
+                {
+                    labels.Add(o.Label);
+                }
+            }
+
+            if (labels.Count == 0)
+            {
+                return AllLabel;
+            }
+
+            if (labels.Count == 1)
+            {
+                return labels[0];
+            }
+
+            return labels.Count + " selected";
+        }
+    }
+}

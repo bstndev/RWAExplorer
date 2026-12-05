@@ -221,13 +221,13 @@ else
                     shownPools = Model.Pools.Pools.Take(preview).ToList();
                 }
                 <div class="table-wrap" role="region" tabindex="0" aria-label="DEX pools (scrolls sideways)">
-                    <table class="data" id="pools-table" data-sortable>
+                    <table class="data" id="pools-table" data-sortable data-paginate>
                         <caption class="sr-only">DEX pools of the token</caption>
                         <thead>
                             <tr>
                                 <th scope="col" data-sort="text">Pool</th>
                                 <th scope="col" data-sort="num" class="is-num" title="Price of this token in the pool; n/a when the token is the quote side">Price</th>
-                                <th scope="col" data-sort="num" class="is-num">Reserve</th>
+                                <th scope="col" data-sort="num" data-sort-default class="is-num">Reserve</th>
                                 <th scope="col" data-sort="num" class="is-num">24h volume</th>
                             </tr>
                         </thead>

@@ -6,7 +6,8 @@
 //     <td data-value="873200000">$873.2M</td>      raw value used for sorting; empty = missing ("n/a")
 //   <input data-filter-for="tokens">               keeps the rows whose text contains the query
 //   <span data-count-for="tokens" data-noun="tokens">  item count of the footer, kept in step with the filter
-//   <table data-paginate>                        shows 25 rows at a time (25 / 50 / 100 / All, remembered in this browser)
+//   <th data-sort="num" data-sort-default>       the table starts sorted on this column (numbers: largest first)
+//   <table data-paginate>                       shows 25 rows at a time (25 / 50 / 100 / All, remembered in this browser)
 //   <table class="data">                         every cell gets its column header as data-label (cards on phones, see site.css)
 //
 // A sortable header gets a <button class="th-btn">: it is announced as a button and works with the keyboard.
@@ -292,6 +293,8 @@
         for (var h = 0; h < headers.length; h++) {
           sortButton(table, headers[h]);
         }
+        var initial = table.querySelector('thead th[data-sort-default]');
+        if (initial) { sortBy(table, initial); }
       })(tables[i]);
     }
 

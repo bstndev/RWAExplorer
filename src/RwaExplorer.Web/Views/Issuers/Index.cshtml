@@ -14,11 +14,15 @@
 <section class="section" aria-labelledby="h-issuers">
     <header class="section__head">
         <h2 class="section__title" id="h-issuers">Issuer list</h2>
-        <div class="section__tools">
-            <input class="input" type="search" placeholder="Filter issuers…" data-filter-for="issuers" aria-label="Filter issuers" />
-        </div>
     </header>
     <div class="section__body">
+        <form class="filters" method="get" action="/issuers" role="search" aria-label="Filter issuers" onsubmit="return false">
+            <label class="field field--grow">
+                <span class="field__label">Search</span>
+                <input class="input" type="search" placeholder="Filter issuers…" data-filter-for="issuers" />
+            </label>
+        </form>
+
         @if (Model.Items.Count == 0)
         {
             <partial name="_EmptyState" model="@(new EmptyStateModel("No market data yet."))" />
@@ -26,14 +30,14 @@
         else
         {
             <div class="table-wrap" role="region" tabindex="0" aria-label="Issuers (scrolls sideways)">
-                <table class="data" id="issuers" data-sortable>
+                <table class="data" id="issuers" data-sortable data-paginate>
                     <caption class="sr-only">RWA issuers on Solana</caption>
                     <thead>
                         <tr>
                             <th scope="col" data-sort="text">Issuer</th>
                             <th scope="col" data-sort="num" class="is-num">Tokens</th>
                             <th scope="col" data-sort="num" class="is-num">Value</th>
-                            <th scope="col" data-sort="num" class="is-num">Liquidity</th>
+                            <th scope="col" data-sort="num" data-sort-default class="is-num">Liquidity</th>
                             <th scope="col" data-sort="num" class="is-num">Liq. / value</th>
                             <th scope="col" data-sort="num" class="is-num">Tradable</th>
                             <th scope="col">Liquidity classes</th>

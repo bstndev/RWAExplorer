@@ -6,8 +6,8 @@ using RwaExplorer.Web.Pulse;
 namespace RwaExplorer.Web.Models;
 
 /// <summary>
-/// Dashboard: key figures, the daily read ("This week on Solana") with its share card and the market's key facts,
-/// value by asset type, liquidity reality check and top movers.
+/// Dashboard: key figures, the daily share card ("Pulse"), liquidity by asset type, liquidity reality check,
+/// key facts (matrix facts, market mix and the daily read) and top movers.
 /// </summary>
 /// <param name="Summary">Totals of the latest market state.</param>
 /// <param name="Movers">Top 24-hour gainers and losers.</param>
@@ -48,11 +48,17 @@ public sealed record HomeIndexModel(
                 new KpiTileModel("Tokenized value", DisplayFormat.Usd(t.ValueUsd), valueHint, "/tokens"),
                 new KpiTileModel("Onchain liquidity", DisplayFormat.Usd(t.LiquidityUsd),
                     "Liquidity / value: " + DisplayFormat.Ratio(t.LiquidityRatio), "/tokens"),
-                new KpiTileModel("RWAs", DisplayFormat.Count(t.RwaCount), "Real-world assets with a Solana token", "/rwas"),
-                new KpiTileModel("Issuers", DisplayFormat.Count(t.IssuerCount), "Issuing on Solana", "/issuers"),
-                new KpiTileModel("Tokens", DisplayFormat.Count(t.TokenCount), "Solana mints", "/tokens"),
+                new KpiTileModel("RWAs", DisplayFormat.Count(t.RwaCount), null, "/rwas"),
+                new KpiTileModel("Issuers", DisplayFormat.Count(t.IssuerCount), null, "/issuers"),
+                new KpiTileModel("Tokens", DisplayFormat.Count(t.TokenCount), null, "/tokens"),
             };
         }
+    }
+
+    /// <summary>Key facts: matrix facts, the market's mix and the daily read, each with a link (at most ten).</summary>
+    public IReadOnlyList<MatrixInsight> KeyFacts
+    {
+        get { return DashboardKeyFacts.Build(Summary, Pulse, MarketFacts); }
     }
 
     /// <summary>"12 RWAs exist in 2+ versions on Solana, from different issuers." Computed from the data.</summary>
@@ -107,8 +113,8 @@ public sealed record HomeIndexModel(
         {
             string limit = Options.MoverMaxAbsChangePct.ToString("0", CultureInfo.InvariantCulture);
             return "24 h change of the CoinGecko price, among tokens with at least "
-                + DisplayFormat.UsdRound(Options.MoverMinLiquidityUsd) + " of DEX liquidity on Solana. Missing changes, "
-                + "moves beyond ±" + limit + "% and tokens with an onchain price anomaly are left out as unreliable.";
+                + DisplayFormat.UsdRound(Options.MoverMinLiquidityUsd) + " of DEX liquidity on Solana.\n"
+                + "Moves beyond ±" + limit + "% and tokens with an onchain price anomaly are left out.";
         }
     }
 

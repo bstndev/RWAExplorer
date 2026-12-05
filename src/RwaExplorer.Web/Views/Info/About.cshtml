@@ -18,7 +18,6 @@
         <ul class="toc">
             <li><a href="#value">Value</a></li>
             <li><a href="#liquidity">Liquidity</a></li>
-            <li><a href="#classes">Liquidity classes</a></li>
             <li><a href="#depth">Depth ±2%</a></li>
             <li><a href="#deviation">Deviation vs median</a></li>
             <li><a href="#freshness">Data freshness</a></li>
@@ -27,6 +26,7 @@
     </div>
 </nav>
 
+<div class="cols cols--2">
 <section class="section" id="value" aria-labelledby="h-value">
     <header class="section__head"><h2 class="section__title" id="h-value">Tokenized value on Solana</h2></header>
     <div class="section__body prose">
@@ -64,12 +64,6 @@
                 onchain data (GeckoTerminal). The <strong>liquidity / value</strong> ratio compares the liquidity of the verified tokens
                 with their verified value only, so an unverified value can never inflate it.
             </p>
-    </div>
-</section>
-
-<section class="section" id="classes" aria-labelledby="h-classes">
-    <header class="section__head"><h2 class="section__title" id="h-classes">Liquidity classes</h2></header>
-    <div class="section__body prose">
             <p>"Can you actually trade it?" Each token gets one class, from rules evaluated in this order (thresholds are inclusive):</p>
             <ol>
                 <li>No DEX pool known: <partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(LiquidityClass.NoData))" /></li>
@@ -163,3 +157,4 @@
             <p class="note">Informational only. Not financial advice. See the <a href="/legal">legal notice</a>.</p>
     </div>
 </section>
+</div>

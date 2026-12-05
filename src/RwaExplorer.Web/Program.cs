@@ -21,7 +21,7 @@ builder.Services.AddMemoryCache();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddRwaExplorerInfrastructure(builder.Configuration);
 
-// Daily read of the market ("This week on Solana") and its share image, both computed on demand from the snapshots.
+// Daily read of the market (key facts and share card), both computed on demand from the snapshots.
 builder.Services.AddScoped<RwaExplorer.Web.Pulse.PulseService>();
 builder.Services.AddSingleton(new RwaExplorer.Web.Og.OgImageStore(
     builder.Configuration[RwaExplorer.Web.Og.OgImageStore.DirectoryKey]

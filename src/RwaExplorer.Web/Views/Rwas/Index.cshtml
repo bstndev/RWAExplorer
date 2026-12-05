@@ -1,6 +1,7 @@
 @model RwaListModel
 @{
     ViewData["Title"] = "Tokenized RWAs on Solana";
+    string? classKey = Model.LiquidityClass == null ? null : TokenCatalog.ClassKey(Model.LiquidityClass.Value);
 }
 
 <header class="page-header">
@@ -17,29 +18,36 @@
     </header>
     <div class="section__body">
         <form class="filters" method="get" action="/rwas" role="search" aria-label="Filter RWAs" data-autosubmit>
-            <label class="field">
-                <span class="field__label">Asset type</span>
-                <select class="input" name="type">
-                    <option value="">All asset types</option>
-                    @foreach (FilterOption o in Model.AssetTypes)
-                    {
-                        <option value="@o.Value" selected="@(string.Equals(o.Value, Model.AssetType, StringComparison.OrdinalIgnoreCase))">@o.Label</option>
-                    }
-                </select>
-            </label>
+            <partial name="_MultiFilter" model="@(new MultiFilterModel("type", "Asset type", "All asset types", Model.AssetTypes, Model.SelectedTypes))" />
             <label class="field field--grow">
                 <span class="field__label">Search</span>
                 <input class="input" type="search" placeholder="Filter RWAs…" data-filter-for="rwas" />
             </label>
-            @if (Model.AssetType != null)
+            <fieldset class="seg-filter">
+                <legend class="field__label">Liquidity class</legend>
+                <div class="seg-filter__items">
+                    <label class="seg-filter__item">
+                        <input type="radio" name="class" value="" checked="@(classKey == null)" />
+                        <span>All</span>
+                    </label>
+                    @foreach (FilterOption o in Model.Classes)
+                    {
+                        <label class="seg-filter__item">
+                            <input type="radio" name="class" value="@o.Value" checked="@(o.Value == classKey)" />
+                            <span><i class="seg-dot seg-dot--@o.Value" aria-hidden="true"></i>@o.Label <em>@DisplayFormat.Count(o.Count)</em></span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+            @if (Model.IsFiltered)
             {
-                <div class="actions"><a class="btn" href="/rwas">Clear filter</a></div>
+                <div class="actions"><a class="btn" href="/rwas">Clear filters</a></div>
             }
         </form>
 
         @if (Model.Items.Count == 0)
         {
-            <partial name="_EmptyState" model="@(new EmptyStateModel("No RWA matches this filter.", "Show all RWAs", "/rwas"))" />
+            <partial name="_EmptyState" model="@(new EmptyStateModel("No RWA matches these filters.", "Show all RWAs", "/rwas"))" />
         }
         else
         {
@@ -52,9 +60,8 @@
                             <th scope="col" data-sort="text">Type</th>
                             <th scope="col" data-sort="num" class="is-num">Tokens</th>
                             <th scope="col" data-sort="num" class="is-num">Value</th>
-                            <th scope="col" data-sort="num" class="is-num">Liquidity</th>
+                            <th scope="col" data-sort="num" data-sort-default class="is-num">Liquidity</th>
                             <th scope="col" data-sort="num" class="is-num">Liq. / value</th>
-                            <th scope="col" data-sort="num" class="is-num">24h</th>
                             <th scope="col" data-sort="text">Best class</th>
                         </tr>
                     </thead>
@@ -67,15 +74,13 @@
                             string valueText = DisplayFormat.Usd(value);
                             string liquidityText = DisplayFormat.Usd(liquidity);
                             string ratio = DisplayFormat.Ratio(a.LiquidityRatio);
-                            string change = DisplayFormat.Change(r.Change24hPct);
 <tr>
-<td><a class="cell-link" href="@Links.Rwa(r.RwaId)">@r.Name</a><span class="cell-sub">@r.Symbol.ToUpperInvariant()</span></td>
+<td class="cell-inline"><a class="cell-link" href="@Links.Rwa(r.RwaId)">@r.Name</a> <span class="muted">· @r.Symbol.ToUpperInvariant()</span></td>
 <td><a class="link-quiet" href="/rwas?type=@Uri.EscapeDataString(r.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(r.AssetType)</a></td>
 <td class="is-num" data-value="@a.TokenCount"><a href="@Links.Tokens("rwa", r.RwaId)">@DisplayFormat.Count(a.TokenCount)</a></td>
 <td class="@CellCss.Num(valueText)" data-value="@DisplayFormat.Raw(value)">@valueText</td>
 <td class="@CellCss.Num(liquidityText)" data-value="@DisplayFormat.Raw(liquidity)">@liquidityText</td>
 <td class="@CellCss.Num(ratio)" data-value="@DisplayFormat.Raw(a.LiquidityRatio)">@ratio</td>
-<td class="@CellCss.Num(change, CatalogFormat.DeltaClass(r.Change24hPct))" data-value="@DisplayFormat.Raw(r.Change24hPct)">@change</td>
 <td data-value="@(r.BestClass == LiquidityClass.NoData ? 4 : (int)r.BestClass)"><partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(r.BestClass))" /></td>
 </tr>
                         }
@@ -84,7 +89,7 @@
             </div>
             <div class="grid-footer">
                 <p class="list-count"><span data-count-for="rwas" data-noun="RWAs">@DisplayFormat.Count(Model.Items.Count) @(Model.Items.Count == 1 ? "RWA" : "RWAs")</span></p>
-                <p class="attribution">Value: verified versions only. 24h: median price change of the versions. Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
+                <p class="attribution">Value: verified versions only. Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
             </div>
         }
     </div>

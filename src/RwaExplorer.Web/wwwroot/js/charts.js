@@ -204,7 +204,7 @@ var RwaCharts = (function () {
     var total = keptValues.reduce(function (a, b) { return a + b; }, 0);
     var sliceColors = opts.colors ? keptColors : keptValues.map(function (_, k) { return k < colors.length ? colors[k] : cssVar('--chart-other'); });
 
-    return new Chart(canvas, {
+    var chart = new Chart(canvas, {
       type: 'doughnut',
       data: {
         labels: keptLabels,
@@ -224,7 +224,61 @@ var RwaCharts = (function () {
         }
       }
     });
+
+    // opts.hidden (optional): labels whose slice starts hidden; a click on the legend shows it again.
+    if (opts.hidden) {
+      for (var h = 0; h < keptLabels.length; h++) {
+        if (opts.hidden.indexOf(keptLabels[h]) >= 0) { chart.toggleDataVisibility(h); }
+      }
+      chart.update();
+    }
+    return chart;
   }
 
-  return { line: line, donut: donut, withGaps: withGaps, usd: usd };
+  // Horizontal stacked bars: one bar per category, one segment per series (token count).
+  // series: [{ label, color (CSS variable name), values: number[] (one per category), hidden?: bool }]
+  // opts: { totals: number[] (extra figure per category, shown in the tooltip), totalsLabel: string }
+  function stackedBar(canvas, categories, series, opts) {
+    applyDefaults();
+    opts = opts || {};
+    if (!categories.length) {
+      showEmpty(canvas, opts.emptyMessage);
+      return null;
+    }
+    var datasets = series.map(function (s) {
+      return {
+        label: s.label,
+        data: s.values,
+        backgroundColor: cssVar(s.color),
+        borderColor: cssVar('--color-surface'),
+        borderWidth: 1,
+        hidden: !!s.hidden
+      };
+    });
+    return new Chart(canvas, {
+      type: 'bar',
+      data: { labels: categories, datasets: datasets },
+      options: {
+        indexAxis: 'y',
+        scales: {
+          x: { stacked: true, ticks: { precision: 0 } },
+          y: { stacked: true, grid: { display: false } }
+        },
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, padding: 12 } },
+          tooltip: {
+            callbacks: {
+              label: function (item) { return item.dataset.label + ': ' + formats.number(item.parsed.x) + ' tokens'; },
+              afterBody: function (items) {
+                if (!opts.totals || !items.length) { return ''; }
+                return (opts.totalsLabel || 'Total') + ': ' + usd(opts.totals[items[0].dataIndex]);
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  return { line: line, donut: donut, stackedBar: stackedBar, withGaps: withGaps, usd: usd };
 })();

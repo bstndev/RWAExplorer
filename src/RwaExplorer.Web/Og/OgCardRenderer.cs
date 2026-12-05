@@ -8,18 +8,18 @@ using SkiaSharp;
 namespace RwaExplorer.Web.Og;
 
 /// <summary>
-/// Colours of the share image. They copy the variables of wwwroot/css/site.css (same names): change both together.
+/// Colours of the share image. They copy the variables of wwwroot/css/design-tokens.css (same names): change both together.
 /// </summary>
 public static class OgPalette
 {
-    public static readonly SKColor Bg = SKColor.Parse("#0b0f14");
-    public static readonly SKColor Glow = SKColor.Parse("#17304f");
-    public static readonly SKColor Border = SKColor.Parse("#263041");
-    public static readonly SKColor Text = SKColor.Parse("#e6edf3");
-    public static readonly SKColor Muted = SKColor.Parse("#8b98a9");
-    public static readonly SKColor Accent = SKColor.Parse("#58a6ff");
-    public static readonly SKColor Up = SKColor.Parse("#3fb950");
-    public static readonly SKColor Down = SKColor.Parse("#f85149");
+    public static readonly SKColor Bg = SKColor.Parse("#f6f6f4");
+    public static readonly SKColor Surface = SKColor.Parse("#ffffff");
+    public static readonly SKColor Border = SKColor.Parse("#dcdee3");
+    public static readonly SKColor Text = SKColor.Parse("#1c1c1a");
+    public static readonly SKColor Muted = SKColor.Parse("#666660");
+    public static readonly SKColor Accent = SKColor.Parse("#3a47a6");
+    public static readonly SKColor Up = SKColor.Parse("#12704a");
+    public static readonly SKColor Down = SKColor.Parse("#b92b2b");
 }
 
 /// <summary>
@@ -32,7 +32,7 @@ public static class OgCardRenderer
     public const int Height = 630;
 
     /// <summary>Raise when the drawing changes: cached images of an older version are then drawn again.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>Most facts on the card; the page lists them all.</summary>
     public const int MaxInsights = 3;
@@ -44,8 +44,6 @@ public static class OgCardRenderer
     private const float InsightLineHeight = 35;
     private const float InsightGap = 14;
     private const float InsightsBottom = 560;
-
-    private static readonly float[] GlowStops = new[] { 0f, 0.7f };
 
     private static readonly Lazy<SKTypeface> Regular = new Lazy<SKTypeface>(() => LoadFont("Inter-400.ttf"));
     private static readonly Lazy<SKTypeface> Bold = new Lazy<SKTypeface>(() => LoadFont("Inter-700.ttf"));
@@ -121,15 +119,18 @@ public static class OgCardRenderer
     private static void DrawBackground(SKCanvas canvas)
     {
         canvas.Clear(OgPalette.Bg);
-        using var paint = new SKPaint();
-        paint.IsAntialias = true;
-        paint.Shader = SKShader.CreateRadialGradient(
-            new SKPoint(Width, 0),
-            950,
-            new[] { OgPalette.Glow, OgPalette.Bg },
-            GlowStops,
-            SKShaderTileMode.Clamp);
-        canvas.DrawRect(0, 0, Width, Height, paint);
+
+        // White panel with a thin border and an accent bar on the left, like the cards of the app.
+        const float margin = 24;
+        var panel = new SKRect(margin, margin, Width - margin, Height - margin);
+        using SKPaint fill = NewPaint(OgPalette.Surface);
+        canvas.DrawRoundRect(panel, 12, 12, fill);
+        using SKPaint line = NewPaint(OgPalette.Border);
+        line.Style = SKPaintStyle.Stroke;
+        line.StrokeWidth = 2;
+        canvas.DrawRoundRect(panel, 12, 12, line);
+        using SKPaint bar = NewPaint(OgPalette.Accent);
+        canvas.DrawRect(margin + 1, margin + 12, 8, Height - 2 * margin - 24, bar);
     }
 
     private static void DrawHeader(SKCanvas canvas, PulseDay pulse)

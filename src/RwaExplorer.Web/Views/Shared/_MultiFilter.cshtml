@@ -1,0 +1,20 @@
+@model MultiFilterModel
+@* Drop-down of check boxes: several values of one query string parameter. The form submits on every change (catalog.js). *@
+<div class="field">
+    <span class="field__label" id="mf-@Model.Name">@Model.Label</span>
+    <details class="multi" data-multi>
+        <summary class="input multi__button" aria-labelledby="mf-@Model.Name">
+            <span class="multi__text" data-multi-text="@Model.AllLabel">@Model.Summary</span>
+        </summary>
+        <div class="multi__panel">
+            @foreach (FilterOption o in Model.Options)
+            {
+                <label class="multi__item">
+                    <input type="checkbox" name="@Model.Name" value="@o.Value" data-label="@o.Label" checked="@Model.IsSelected(o.Value)" />
+                    <span class="multi__label">@o.Label</span>
+                    <em>@DisplayFormat.Count(o.Count)</em>
+                </label>
+            }
+        </div>
+    </details>
+</div>

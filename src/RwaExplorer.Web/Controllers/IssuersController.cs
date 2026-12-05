@@ -59,7 +59,7 @@ public sealed class IssuersController : Controller
         }
 
         IReadOnlyList<TokenStateRow> all = await _reader.LatestRowsAsync(ct);
-        IReadOnlyList<TokenStateRow> rows = TokenCatalog.Filter(all, new TokenListFilter { IssuerId = issuer.Id });
+        IReadOnlyList<TokenStateRow> rows = TokenCatalog.Filter(all, new TokenListFilter { IssuerIds = new[] { issuer.Id } });
 
         MarketAggregate? aggregate = null;
         IReadOnlyList<MarketAggregate> byAssetType = Array.Empty<MarketAggregate>();

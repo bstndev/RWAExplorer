@@ -13,12 +13,34 @@
     var forms = document.querySelectorAll('form[data-autosubmit]');
     for (var i = 0; i < forms.length; i++) {
       (function (form) {
-        var selects = form.querySelectorAll('select');
-        for (var j = 0; j < selects.length; j++) {
-          selects[j].addEventListener('change', function () { form.submit(); });
+        // Drop-downs, check boxes and radios submit as soon as they change.
+        form.addEventListener('change', function (e) {
+          if (e.target.matches('select, input[type="checkbox"], input[type="radio"]')) { form.submit(); }
+        });
+        // The text search filters live; Enter also puts it in the address.
+        var search = form.querySelector('input[type="search"]');
+        if (search) {
+          search.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); form.submit(); }
+          });
         }
       })(forms[i]);
     }
+  }
+
+  // Check-box drop-downs: close on outside click or Escape.
+  function multiSelects() {
+    var boxes = document.querySelectorAll('details[data-multi]');
+    if (!boxes.length) { return; }
+    document.addEventListener('click', function (e) {
+      for (var i = 0; i < boxes.length; i++) {
+        if (boxes[i].open && !boxes[i].contains(e.target)) { boxes[i].open = false; }
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') { return; }
+      for (var i = 0; i < boxes.length; i++) { boxes[i].open = false; }
+    });
   }
 
   // The period ends at the latest stored point, not at "now": an old database still shows its last days.
@@ -113,6 +135,7 @@
 
   function init() {
     autosubmit();
+    multiSelects();
     historyCharts();
   }
 

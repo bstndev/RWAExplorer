@@ -27,20 +27,20 @@ public sealed class TokensController : Controller
 
     /// <summary>
     /// Every Solana token, filtered by the query string so other pages can link to a subset:
-    /// <c>/tokens?issuer=…&amp;rwa=…&amp;type=…&amp;class=tradable|thin|illiquid|nodata&amp;q=…</c>.
+    /// <c>/tokens?issuer=…&amp;issuer=…&amp;rwa=…&amp;type=…&amp;class=tradable|thin|illiquid|nodata&amp;q=…</c>.
     /// Database only.
     /// </summary>
     [HttpGet("/tokens")]
     public async Task<IActionResult> Index(
-        [FromQuery] string? issuer, [FromQuery] string? rwa, [FromQuery] string? type, [FromQuery(Name = "class")] string? liquidityClass,
+        [FromQuery] string[]? issuer, [FromQuery] string? rwa, [FromQuery] string[]? type, [FromQuery(Name = "class")] string? liquidityClass,
         [FromQuery] string? q, CancellationToken ct)
     {
         IReadOnlyList<TokenStateRow> all = await _reader.LatestRowsAsync(ct);
         var filter = new TokenListFilter
         {
-            IssuerId = Blank(issuer),
+            IssuerIds = Clean(issuer),
             RwaId = Blank(rwa),
-            AssetType = Blank(type),
+            AssetTypes = Clean(type),
             LiquidityClass = TokenCatalog.ParseClass(liquidityClass),
             Query = Blank(q),
         };
@@ -101,6 +101,25 @@ public sealed class TokensController : Controller
     private static bool IsAll(string? value)
     {
         return string.Equals(value, "all", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static List<string> Clean(string[]? values)
+    {
+        var kept = new List<string>();
+        if (values == null)
+        {
+            return kept;
+        }
+
+        foreach (string value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                kept.Add(value.Trim());
+            }
+        }
+
+        return kept;
     }
 
     private static string? Blank(string? value)

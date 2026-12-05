@@ -224,10 +224,37 @@ main.shell {
 
 /* Page header: breadcrumb, title, lede, data freshness. */
 .page-header {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin-bottom: var(--space-5);
+}
+
+/* Wide enough: the freshness line takes the space right of the title block. */
+@media (min-width: 720px) {
+  .page-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-6);
+  }
+
+  .page-header > * {
+    grid-column: 1 / -1;
+  }
+
+  .page-header > .page-header__main {
+    grid-column: 1;
+  }
+
+  .page-header > .freshness {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    margin-top: 0;
+  }
+
+  .page-header:has(> .breadcrumb) > .freshness {
+    grid-row: 2;
+  }
 }
 
 .page-header__main {
@@ -428,8 +455,24 @@ main.shell {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
 }
 
+/* Two boxes per row on wide screens, one on narrow ones. */
+.cols--2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+  align-items: start;
+}
+
 .cols > .section {
   margin-bottom: 0;
+}
+
+/* A section spanning the whole row. */
+.cols > .cols__full {
+  grid-column: 1 / -1;
+}
+
+/* Side by side, the box is the width limit: text fills it. */
+.cols .prose {
+  max-width: none;
 }
 
 /* Columns inside a section body (gainers / losers). */
@@ -873,6 +916,21 @@ a.kpi__sub {
   color: var(--color-text-muted);
 }
 
+/* Token cell: symbol link, then " · name" on the same line. */
+.cell-token {
+  white-space: nowrap;
+}
+
+.cell-inline {
+  display: inline-block;
+  max-width: 32ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
 .is-num .cell-sub {
   max-width: none;
   margin-left: auto;
@@ -1051,6 +1109,72 @@ a.kpi__sub {
   height: 16px;
   margin: 0;
   accent-color: var(--color-accent);
+}
+
+/* Drop-down of check boxes (several values of one filter). */
+.multi {
+  position: relative;
+  min-width: 13rem;
+}
+
+.multi__button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  cursor: pointer;
+  list-style: none;
+}
+
+.multi__button::-webkit-details-marker { display: none; }
+
+.multi__button::after {
+  content: "▾";
+  color: var(--color-text-muted);
+}
+
+.multi__panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  min-width: 100%;
+  max-height: 20rem;
+  overflow-y: auto;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+.multi__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm, 4px);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.multi__item:hover {
+  background: var(--color-head-bg);
+}
+
+.multi__item input {
+  accent-color: var(--color-accent);
+}
+
+.multi__label {
+  flex: 1;
+}
+
+.multi__item em {
+  font-style: normal;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Segmented filter: radios or checkboxes shown as pills, with a colour dot and a count. */
@@ -1252,6 +1376,10 @@ a.kpi__sub {
   color: var(--color-text-muted);
 }
 
+.note--lines {
+  white-space: pre-line;
+}
+
 .spinner {
   flex: none;
   width: 16px;
@@ -1324,7 +1452,8 @@ a.kpi__sub {
 /* One line per class: chip, count, definition. */
 .class-legend {
   display: grid;
-  gap: var(--space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-6);
   padding: 0;
   list-style: none;
 }
@@ -1336,6 +1465,16 @@ a.kpi__sub {
   gap: var(--space-4);
 }
 
+/* One line per class: badge, then its definition. */
+.class-legend--list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.class-legend--list li {
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+}
+
 .class-legend .num {
   text-align: right;
   font-weight: var(--weight-bold);
@@ -1344,6 +1483,20 @@ a.kpi__sub {
 .class-legend__text {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+
+/* Token and RWA name on one line. */
+.cell-inline {
+  white-space: nowrap;
+}
+
+/* On a <td>, stay a real table cell (inline-block would drop its border and background). */
+td.cell-inline {
+  display: table-cell;
+  max-width: 32ch;
+  vertical-align: middle;
+  font-size: inherit;
+  color: inherit;
 }
 
 /* ==========================================================================
@@ -1357,6 +1510,23 @@ a.kpi__sub {
 
 .chart--donut {
   height: 240px;
+}
+
+/* A section stretched by its row (side-by-side sections): its chart takes all the height left. */
+.section--fill {
+  display: flex;
+  flex-direction: column;
+}
+
+.section--fill > .section__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.section--fill .chart {
+  flex: 1;
+  min-height: 240px;
 }
 
 /* Long text (methodology, legal). */
@@ -1424,14 +1594,13 @@ a.kpi__sub {
    12. Dashboard module (pulse band, share card)
    ========================================================================== */
 
-.pulse-list,
 .pulse-facts {
   display: grid;
   gap: var(--space-3);
   padding-left: var(--space-6);
 }
 
-.pulse-list li::marker {
+.pulse-facts li::marker {
   color: var(--color-accent);
 }
 
@@ -1964,6 +2133,10 @@ a.kpi__sub {
 
   .cell-sub {
     max-width: 24ch;
+  }
+
+  .class-legend {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .class-legend li {

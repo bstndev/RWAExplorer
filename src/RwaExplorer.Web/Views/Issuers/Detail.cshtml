@@ -65,14 +65,14 @@ else
             <header class="section__head"><h2 class="section__title" id="h-types">By asset type</h2></header>
             <div class="section__body">
                 <div class="table-wrap" role="region" tabindex="0" aria-label="By asset type (scrolls sideways)">
-                    <table class="data" id="issuer-types" data-sortable>
+                    <table class="data" id="issuer-types" data-sortable data-paginate>
                         <caption class="sr-only">@issuer.Name tokens by asset type</caption>
                         <thead>
                             <tr>
                                 <th scope="col" data-sort="text">Type</th>
                                 <th scope="col" data-sort="num" class="is-num">Tokens</th>
                                 <th scope="col" data-sort="num" class="is-num">Value</th>
-                                <th scope="col" data-sort="num" class="is-num">Liquidity</th>
+                                <th scope="col" data-sort="num" data-sort-default class="is-num">Liquidity</th>
                             </tr>
                         </thead>
                         <tbody>

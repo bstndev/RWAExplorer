@@ -13,11 +13,17 @@ public sealed record TokenListFilter
     /// <summary>CoinGecko RWA id.</summary>
     public string? RwaId { get; init; }
 
-    /// <summary>Issuer id, or <see cref="MarketAggregator.UnknownKey"/> for the tokens without a known issuer.</summary>
-    public string? IssuerId { get; init; }
+    /// <summary>
+    /// Issuer ids (a token matches any of them); <see cref="MarketAggregator.UnknownKey"/> stands for the tokens
+    /// without a known issuer. Empty means no filter.
+    /// </summary>
+    public IReadOnlyList<string> IssuerIds { get; init; } = Array.Empty<string>();
 
-    /// <summary>Asset type of the RWA (stock, etf…), or <see cref="MarketAggregator.UnknownKey"/> when not known.</summary>
-    public string? AssetType { get; init; }
+    /// <summary>
+    /// Asset types of the RWA (stock, etf…; a token matches any of them), or <see cref="MarketAggregator.UnknownKey"/>
+    /// when not known. Empty means no filter.
+    /// </summary>
+    public IReadOnlyList<string> AssetTypes { get; init; } = Array.Empty<string>();
 
     public LiquidityClass? LiquidityClass { get; init; }
 
@@ -28,8 +34,8 @@ public sealed record TokenListFilter
         get
         {
             return string.IsNullOrWhiteSpace(RwaId)
-                && string.IsNullOrWhiteSpace(IssuerId)
-                && string.IsNullOrWhiteSpace(AssetType)
+                && IssuerIds.Count == 0
+                && AssetTypes.Count == 0
                 && LiquidityClass == null
                 && string.IsNullOrWhiteSpace(Query);
         }
@@ -55,16 +61,14 @@ public static class TokenCatalog
             kept = kept.Where(r => string.Equals(r.RwaId, rwaId, StringComparison.OrdinalIgnoreCase));
         }
 
-        if (!string.IsNullOrWhiteSpace(filter.IssuerId))
+        if (filter.IssuerIds.Count > 0)
         {
-            string issuerId = filter.IssuerId.Trim();
-            kept = kept.Where(r => string.Equals(KeyOrUnknown(r.IssuerId), issuerId, StringComparison.OrdinalIgnoreCase));
+            kept = kept.Where(r => ContainsKey(filter.IssuerIds, KeyOrUnknown(r.IssuerId)));
         }
 
-        if (!string.IsNullOrWhiteSpace(filter.AssetType))
+        if (filter.AssetTypes.Count > 0)
         {
-            string assetType = filter.AssetType.Trim();
-            kept = kept.Where(r => string.Equals(KeyOrUnknown(r.AssetType), assetType, StringComparison.OrdinalIgnoreCase));
+            kept = kept.Where(r => ContainsKey(filter.AssetTypes, KeyOrUnknown(r.AssetType)));
         }
 
         if (filter.LiquidityClass != null)
@@ -86,6 +90,19 @@ public static class TokenCatalog
             .ThenByDescending(r => r.UsableLiquidityUsd ?? 0)
             .ThenBy(r => r.TokenId)
             .ToList();
+    }
+
+    private static bool ContainsKey(IReadOnlyList<string> keys, string key)
+    {
+        foreach (string wanted in keys)
+        {
+            if (string.Equals(wanted.Trim(), key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Parses a liquidity class from a query string value ("tradable", "thin", "illiquid", "nodata"); null otherwise.</summary>
