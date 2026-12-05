@@ -217,6 +217,7 @@ public class WalletExposureServiceTests
 
         Assert.Equal(60, exposure.OtherTokens.Count);
         Assert.Equal(1_830, exposure.OtherTokens.ValueUsd);
+        Assert.Equal(0, exposure.OtherTokens.SmallCount); // the 10 not listed are past the cap, not small
         Assert.Equal(WalletExposureService.OtherTokensTopCount, exposure.OtherTokens.Top.Count);
         Assert.Equal("Other60", exposure.OtherTokens.Top[0].Mint);
     }
@@ -237,6 +238,7 @@ public class WalletExposureServiceTests
 
         Assert.Equal(5, exposure.OtherTokens.Count);
         Assert.Equal(1_501.99, exposure.OtherTokens.ValueUsd!.Value, 9);
+        Assert.Equal(3, exposure.OtherTokens.SmallCount);
         Assert.Equal(new[] { SolMint, UsdcMint }, exposure.OtherTokens.Top.Select(o => o.Mint));
     }
 

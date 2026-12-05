@@ -158,7 +158,7 @@ public static class WalletExposureService
             .Where(o => o.ValueUsd != null && o.ValueUsd.Value >= SmallBalanceUsd)
             .ToList();
         List<WalletOtherToken> top = listable.Take(OtherTokensTopCount).ToList();
-        return new WalletOtherTokens(sorted.Count, value, top);
+        return new WalletOtherTokens(sorted.Count, value, sorted.Count - listable.Count, top);
     }
 
     private static double? WalletTotal(double? rwaValue, double? otherValue)

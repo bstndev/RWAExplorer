@@ -81,10 +81,14 @@ public sealed record WalletOtherToken(string Mint, string? Symbol, string? Name,
 
 /// <summary>Held tokens that are not known Solana RWAs, folded into one line.</summary>
 /// <param name="ValueUsd">Sum of the known values; null when none is known.</param>
+/// <param name="SmallCount">
+/// Tokens not listed because their value is unknown or below <see cref="WalletExposureService.SmallBalanceUsd"/>.
+/// </param>
 /// <param name="Top">The largest ones worth at least <see cref="WalletExposureService.SmallBalanceUsd"/>, by value.</param>
 public sealed record WalletOtherTokens(
     int Count,
     double? ValueUsd,
+    int SmallCount,
     IReadOnlyList<WalletOtherToken> Top);
 
 /// <summary>RWA exposure of one wallet. Computed on request; never stored.</summary>

@@ -483,10 +483,15 @@
     setCount('wallet-others-count', (others.top || []).length, 'token');
     refreshRows(byId('wallet-others-table'));
 
-    var hiddenCount = Math.max(0, others.count - (others.top || []).length);
-    byId('wallet-others-more').textContent = hiddenCount > 0
-      ? plural(hiddenCount, 'token') + ' worth less than $1 or without a known value ' + (hiddenCount === 1 ? 'is' : 'are') + ' hidden'
-      : '';
+    // Tokens left out: those worth less than $1 or without a known value, then those past the largest ones listed.
+    var small = others.smallCount || 0;
+    var beyond = Math.max(0, (others.count || 0) - small - (others.top || []).length);
+    var notes = [];
+    if (small > 0) {
+      notes.push(plural(small, 'token') + ' worth less than $1 or without a known value ' + (small === 1 ? 'is' : 'are') + ' hidden');
+    }
+    if (beyond > 0) { notes.push(plural(beyond, 'more token') + ' not listed'); }
+    byId('wallet-others-more').textContent = notes.join(' · ');
   }
 
   function render(data) {

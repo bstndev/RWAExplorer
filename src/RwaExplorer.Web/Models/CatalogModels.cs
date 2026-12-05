@@ -127,8 +127,7 @@ public sealed record AboutModel(
 
 /// <summary>/legal</summary>
 /// <param name="Domain">Domain of the site (contact address); from configuration, else the request host.</param>
-/// <param name="HostName">Hosting provider; null when not configured.</param>
-public sealed record LegalModel(string Domain, string? HostName);
+public sealed record LegalModel(string Domain);
 
 /// <summary>A drop-down of check boxes for one query string parameter (several values allowed).</summary>
 /// <param name="Name">Query string parameter.</param>

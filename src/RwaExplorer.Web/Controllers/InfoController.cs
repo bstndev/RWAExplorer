@@ -44,7 +44,7 @@ public sealed class InfoController : Controller
         return View(model);
     }
 
-    /// <summary>Legal notice. The domain comes from "Site:Domain", else the request host; the host from "Site:HostName".</summary>
+    /// <summary>Legal notice. The domain comes from "Site:Domain", else the request host.</summary>
     [HttpGet("/legal")]
     public IActionResult Legal()
     {
@@ -54,12 +54,6 @@ public sealed class InfoController : Controller
             domain = Request.Host.Host;
         }
 
-        string? hostName = _configuration["Site:HostName"];
-        if (string.IsNullOrWhiteSpace(hostName))
-        {
-            hostName = null;
-        }
-
-        return View(new LegalModel(domain.Trim(), hostName));
+        return View(new LegalModel(domain.Trim()));
     }
 }
