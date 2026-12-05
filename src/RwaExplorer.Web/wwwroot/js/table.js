@@ -6,7 +6,7 @@
 //     <td data-value="873200000">$873.2M</td>      raw value used for sorting; empty = missing ("n/a")
 //   <input data-filter-for="tokens">               keeps the rows whose text contains the query
 //   <span data-count-for="tokens" data-noun="tokens">  item count of the footer, kept in step with the filter
-//   <table data-paginate>                        shows 50 rows at a time (25 / 50 / 100 / All, remembered in this browser)
+//   <table data-paginate>                        shows 25 rows at a time (25 / 50 / 100 / All, remembered in this browser)
 //
 // Missing values always stay at the bottom, whatever the direction.
 // Sorting and filtering always work on every row of the table, not only on the page shown; without JS all rows show.
@@ -15,7 +15,7 @@
 
   var EMPTY_ROW_CLASS = 'table-empty';
   var PAGE_SIZES = [25, 50, 100, 0];   // 0 = all rows
-  var DEFAULT_PAGE_SIZE = 50;
+  var DEFAULT_PAGE_SIZE = 25;
   var PAGE_SIZE_KEY = 'rwaexplorer.pageSize';
 
   function cellValue(row, index) {
