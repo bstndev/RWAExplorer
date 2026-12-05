@@ -1,0 +1,14 @@
+@model ClassFilterModel
+@* Liquidity class pills: any number can be ticked, none means every class. The form submits on every change. *@
+<fieldset class="seg-filter">
+    <legend class="field__label">Liquidity class</legend>
+    <div class="seg-filter__items">
+        @foreach (FilterOption o in Model.Options)
+        {
+            <label class="seg-filter__item" title="@LiquidityText.Definition(TokenCatalog.ParseClass(o.Value) ?? LiquidityClass.NoData)">
+                <input type="checkbox" name="@Model.Name" value="@o.Value" checked="@Model.Selected.Contains(o.Value)" />
+                <span><i class="seg-dot seg-dot--@o.Value" aria-hidden="true"></i>@o.Label@if (Model.ShowCounts) {<text> <em>@DisplayFormat.Count(o.Count)</em></text>}</span>
+            </label>
+        }
+    </div>
+</fieldset>

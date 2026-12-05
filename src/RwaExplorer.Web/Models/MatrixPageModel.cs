@@ -11,10 +11,10 @@ public sealed record MatrixFilterOption(string Value, string Label);
 public sealed record MatrixInsight(string Text, string Href);
 
 /// <summary>The RWA × issuer matrix page: the filtered matrix and the choices of its filters.</summary>
-/// <param name="ShowAll">True to show every row kept by the filter; otherwise only the <see cref="RowLimit"/> largest.</param>
-/// <param name="Rows">Rows shown: the largest <see cref="RowLimit"/> of the matrix, or all of them.</param>
+/// <param name="Rows">Every row kept by the filter, largest verified value first. The page shows them 25 at a time
+/// (paging is done in the browser, like the other lists), so the columns stay the same from page to page.</param>
 /// <param name="ColumnIndexes">Indexes (in <c>Matrix.Columns</c> and in each row's cells) of the columns that have
-/// at least one token in <paramref name="Rows"/>: an issuer with no token in the rows shown gets no empty column.</param>
+/// at least one token in <paramref name="Rows"/>: an issuer with no token gets no empty column.</param>
 /// <param name="Query">The filter read from the URL. <c>Matrix.Filter</c> is the filter applied: the same, except that
 /// without any issuer in the URL it compares the default issuers (see <see cref="DefaultIssuerMinRwas"/>).</param>
 /// <param name="UsesDefaultIssuers">True when the URL names no issuer and the default issuers are applied.</param>
@@ -25,19 +25,12 @@ public sealed record MatrixPageModel(
     MatrixFilter Query,
     bool UsesDefaultIssuers,
     string AllIssuersUrl,
-    bool ShowAll,
     IReadOnlyList<MatrixRow> Rows,
     IReadOnlyList<int> ColumnIndexes,
-    IReadOnlyList<MatrixFilterOption> AssetTypes,
+    IReadOnlyList<FilterOption> AssetTypes,
     IReadOnlyList<MatrixFilterOption> Issuers,
     string IssuerSummary)
 {
-    /// <summary>
-    /// Rows shown by default. The market has over a thousand RWAs on Solana, most of them tiny: the default view keeps
-    /// the page light and readable, "show all" (or a link to a row further down) gives the rest.
-    /// </summary>
-    public const int RowLimit = 100;
-
     /// <summary>
     /// Without any issuer in the URL, the matrix compares the issuers with at least this many RWAs on Solana:
     /// the long tail of one-RWA issuers would add mostly empty columns. Tokens without a known issuer are left out.
@@ -62,22 +55,10 @@ public sealed record MatrixPageModel(
         get { return MatrixQuery.IsFiltered(Query); }
     }
 
-    /// <summary>Rows kept by the filter but not shown (0 when everything is shown).</summary>
-    public int HiddenRowCount
-    {
-        get { return Matrix.Rows.Count - Rows.Count; }
-    }
-
-    /// <summary>The same view with every row: the current filters plus "all=true".</summary>
-    public string ShowAllUrl
-    {
-        get { return MatrixQuery.Url(Query, true); }
-    }
-
     /// <summary>The same view with the default issuers: the current filters without any issuer.</summary>
     public string DefaultIssuersUrl
     {
-        get { return MatrixQuery.Url(Query with { IssuerIds = Array.Empty<string>() }, ShowAll); }
+        get { return MatrixQuery.Url(Query with { IssuerIds = Array.Empty<string>() }); }
     }
 
     /// <summary>True when the filter compares this issuer.</summary>
@@ -103,7 +84,7 @@ public sealed record MatrixPageModel(
     /// Builds the page from the latest state of every token. The filter choices always cover the whole market,
     /// so a filter never hides the way back.
     /// </summary>
-    public static MatrixPageModel Create(IReadOnlyList<TokenStateRow> tokens, MatrixFilter filter, bool showAll)
+    public static MatrixPageModel Create(IReadOnlyList<TokenStateRow> tokens, MatrixFilter filter)
     {
         ArgumentNullException.ThrowIfNull(tokens);
         ArgumentNullException.ThrowIfNull(filter);
@@ -128,11 +109,7 @@ public sealed record MatrixPageModel(
             matrix = MatrixBuilder.Build(tokens, applied);
         }
 
-        List<MatrixRow> rows = matrix.Rows.ToList();
-        if (!showAll && rows.Count > RowLimit)
-        {
-            rows = rows.Take(RowLimit).ToList();
-        }
+        IReadOnlyList<MatrixRow> rows = matrix.Rows;
 
         var columnIndexes = new List<int>();
         for (int i = 0; i < matrix.Columns.Count; i++)
@@ -150,8 +127,7 @@ public sealed record MatrixPageModel(
             matrix,
             filter,
             usesDefaultIssuers,
-            MatrixQuery.Url(everyIssuer, showAll),
-            showAll,
+            MatrixQuery.Url(everyIssuer),
             rows,
             columnIndexes,
             AssetTypeOptions(all),
@@ -169,8 +145,8 @@ public sealed record MatrixPageModel(
             .ToList();
     }
 
-    /// <summary>Asset types of the RWAs, most RWAs first, then by name: "Stocks (31)".</summary>
-    public static IReadOnlyList<MatrixFilterOption> AssetTypeOptions(RwaIssuerMatrix matrix)
+    /// <summary>Asset types of the RWAs, most RWAs first, then by name: "Stocks", with its RWA count.</summary>
+    public static IReadOnlyList<FilterOption> AssetTypeOptions(RwaIssuerMatrix matrix)
     {
         ArgumentNullException.ThrowIfNull(matrix);
         return matrix.Rows
@@ -179,7 +155,7 @@ public sealed record MatrixPageModel(
             .Select(g => new { Key = g.Key, Count = g.Count(), Label = DisplayFormat.AssetType(g.Key) })
             .OrderByDescending(x => x.Count)
             .ThenBy(x => x.Label, StringComparer.Ordinal)
-            .Select(x => new MatrixFilterOption(x.Key, x.Label + " (" + DisplayFormat.Count(x.Count) + ")"))
+            .Select(x => new FilterOption(x.Key, x.Label, x.Count))
             .ToList();
     }
 
@@ -238,7 +214,6 @@ public static class MatrixQuery
     public const string IssuerKey = "issuer";
     public const string MultiIssuerKey = "multi";
     public const string LiquidityKey = "liq";
-    public const string ShowAllKey = "all";
 
     /// <summary>Liquidity classes in the order of the legend, which is also their order in the URL.</summary>
     public static IReadOnlyList<LiquidityClass> LiquidityClasses { get; } = new[]
@@ -246,24 +221,28 @@ public static class MatrixQuery
         LiquidityClass.Tradable, LiquidityClass.Thin, LiquidityClass.Illiquid, LiquidityClass.NoData,
     };
 
-    /// <summary>Without issuers nor liquidity classes: see <see cref="ToFilter(string?, IEnumerable{string?}?, string?, IEnumerable{string?}?)"/>.</summary>
-    public static MatrixFilter ToFilter(string? assetType, string? issuerId, string? multiIssuerOnly)
-    {
-        return ToFilter(assetType, new[] { issuerId }, multiIssuerOnly, null);
-    }
-
     /// <summary>
-    /// Blank values mean "no filter"; values are trimmed and the asset type lower-cased. Issuers keep the order
-    /// given, without duplicates. Unknown liquidity keys are ignored; known ones are put in the legend's order.
-    /// The multi-issuer flag is read by <see cref="IsOn"/>.
+    /// Blank values mean "no filter"; values are trimmed and the asset types lower-cased. Asset types and issuers
+    /// keep the order given, without duplicates. Unknown liquidity keys are ignored; known ones are put in the
+    /// legend's order. The multi-issuer flag is read by <see cref="IsOn"/>.
     /// </summary>
     public static MatrixFilter ToFilter(
-        string? assetType, IEnumerable<string?>? issuerIds, string? multiIssuerOnly, IEnumerable<string?>? liquidityKeys)
+        IEnumerable<string?>? assetTypes, IEnumerable<string?>? issuerIds, string? multiIssuerOnly, IEnumerable<string?>? liquidityKeys)
     {
-        string? type = null;
-        if (!string.IsNullOrWhiteSpace(assetType))
+        var types = new List<string>();
+        if (assetTypes != null)
         {
-            type = assetType.Trim().ToLowerInvariant();
+            foreach (string? value in assetTypes)
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    string type = value.Trim().ToLowerInvariant();
+                    if (!types.Contains(type))
+                    {
+                        types.Add(type);
+                    }
+                }
+            }
         }
 
         var issuers = new List<string>();
@@ -293,7 +272,7 @@ public static class MatrixQuery
 
         return new MatrixFilter
         {
-            AssetType = type,
+            AssetTypes = types,
             IssuerIds = issuers,
             MultiIssuerOnly = IsOn(multiIssuerOnly),
             LiquidityClasses = LiquidityClasses.Where(c => parsed.Contains(c)).ToList(),
@@ -317,26 +296,20 @@ public static class MatrixQuery
     public static bool IsFiltered(MatrixFilter filter)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        return !string.IsNullOrWhiteSpace(filter.AssetType)
+        return filter.AssetTypes.Count > 0
             || filter.SelectedIssuers().Count > 0
             || filter.MultiIssuerOnly
             || filter.FiltersLiquidity;
     }
 
-    /// <summary>"/matrix?type=stock&amp;issuer=xstocks&amp;issuer=ondo&amp;multi=true&amp;liq=tradable", or "/matrix" without filter.</summary>
+    /// <summary>"/matrix?type=stock&amp;type=commodity&amp;issuer=xstocks&amp;issuer=ondo&amp;multi=true&amp;liq=tradable", or "/matrix" without filter.</summary>
     public static string Url(MatrixFilter filter)
-    {
-        return Url(filter, false);
-    }
-
-    /// <summary>Same as <see cref="Url(MatrixFilter)"/>, with "all=true" when every row is to be shown.</summary>
-    public static string Url(MatrixFilter filter, bool showAll)
     {
         ArgumentNullException.ThrowIfNull(filter);
         var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(filter.AssetType))
+        foreach (string assetType in filter.AssetTypes)
         {
-            parts.Add(AssetTypeKey + "=" + Uri.EscapeDataString(filter.AssetType));
+            parts.Add(AssetTypeKey + "=" + Uri.EscapeDataString(assetType));
         }
 
         foreach (string issuerId in filter.SelectedIssuers())
@@ -358,11 +331,6 @@ public static class MatrixQuery
                     parts.Add(LiquidityKey + "=" + TokenCatalog.ClassKey(liquidityClass));
                 }
             }
-        }
-
-        if (showAll)
-        {
-            parts.Add(ShowAllKey + "=true");
         }
 
         if (parts.Count == 0)

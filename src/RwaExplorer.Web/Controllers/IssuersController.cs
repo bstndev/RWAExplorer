@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using RwaExplorer.Core.Analytics;
 using RwaExplorer.Core.Domain;
 using RwaExplorer.Infrastructure.Persistence;
+using RwaExplorer.Web.Formatting;
 using RwaExplorer.Web.Models;
 
 namespace RwaExplorer.Web.Controllers;
@@ -48,7 +49,8 @@ public sealed class IssuersController : Controller
     }
 
     [HttpGet("/issuer/{id}")]
-    public async Task<IActionResult> Detail(string id, CancellationToken ct)
+    public async Task<IActionResult> Detail(
+        string id, [FromQuery(Name = "class")] string[]? liquidityClass, CancellationToken ct)
     {
         Issuer? issuer = await _reader.FindIssuerAsync(id, ct);
         if (issuer == null)
@@ -70,6 +72,20 @@ public sealed class IssuersController : Controller
             byAssetType = summary.ByAssetType;
         }
 
-        return View(new IssuerDetailModel(issuer, aggregate, rows, byAssetType));
+        List<LiquidityClass> classes = TokenCatalog.ParseClasses(liquidityClass);
+        IReadOnlyList<TokenStateRow> shown = rows;
+        if (classes.Count > 0)
+        {
+            shown = rows.Where(r => classes.Contains(r.LiquidityClass)).ToList();
+        }
+
+        var classOptions = new List<FilterOption>();
+        foreach (LiquidityClass c in new[] { LiquidityClass.Tradable, LiquidityClass.Thin, LiquidityClass.Illiquid, LiquidityClass.NoData })
+        {
+            classOptions.Add(new FilterOption(
+                TokenCatalog.ClassKey(c), LiquidityText.Label(c), rows.Count(r => r.LiquidityClass == c)));
+        }
+
+        return View(new IssuerDetailModel(issuer, aggregate, rows, byAssetType, shown, classes, classOptions));
     }
 }

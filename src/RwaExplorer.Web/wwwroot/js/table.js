@@ -7,7 +7,8 @@
 //   <input data-filter-for="tokens">               keeps the rows whose text contains the query
 //   <span data-count-for="tokens" data-noun="tokens">  item count of the footer, kept in step with the filter
 //   <th data-sort="num" data-sort-default>       the table starts sorted on this column (numbers: largest first)
-//   <table data-paginate>                       shows 25 rows at a time (25 / 50 / 100 / All, remembered in this browser)
+//   <table data-paginate>                       shows 25 rows at a time (25 / 50 / 100 / All), the choice lasts while the page is open
+//   <table data-paginate data-page-sizes="10,25,50,100,0" data-page-default="10">   its own choices and default
 //   <table class="data">                         every cell gets its column header as data-label (cards on phones, see site.css)
 //
 // A sortable header gets a <button class="th-btn">: it is announced as a button and works with the keyboard.
@@ -17,9 +18,8 @@
   'use strict';
 
   var EMPTY_ROW_CLASS = 'table-empty';
-  var PAGE_SIZES = [25, 50, 100, 0];   // 0 = all rows
-  var DEFAULT_PAGE_SIZE = 25;
-  var PAGE_SIZE_KEY = 'rwaexplorer.pageSize';
+  var PAGE_SIZES = [25, 50, 100, 0];   // 0 = all rows: the default choices, a table may set its own (data-page-sizes)
+  var DEFAULT_PAGE_SIZE = 25;          // a table may set its own default (data-page-default)
 
   function cellValue(row, index) {
     var cell = row.cells[index];
@@ -89,17 +89,18 @@
     return table._view;
   }
 
-  function savedPageSize() {
-    try {
-      var size = parseInt(window.localStorage.getItem(PAGE_SIZE_KEY), 10);
-      if (PAGE_SIZES.indexOf(size) !== -1) { return size; }
-    } catch (e) { /* storage blocked: use the default */ }
-    return DEFAULT_PAGE_SIZE;
+  // data-page-sizes="10,25,50,100,0" and data-page-default="10" override the defaults of this table.
+  function pageSizesOf(table) {
+    var attr = table.getAttribute('data-page-sizes');
+    if (!attr) { return PAGE_SIZES; }
+    return attr.split(',').map(function (s) { return parseInt(s, 10); });
   }
 
-  function savePageSize(size) {
-    try { window.localStorage.setItem(PAGE_SIZE_KEY, String(size)); } catch (e) { /* storage blocked: not remembered */ }
+  function pageDefaultOf(table) {
+    var size = parseInt(table.getAttribute('data-page-default'), 10);
+    return pageSizesOf(table).indexOf(size) !== -1 ? size : DEFAULT_PAGE_SIZE;
   }
+
 
   function count(n) { return n.toLocaleString('en-US'); }
 
@@ -122,7 +123,7 @@
     var empty = matching.length === 0 ? emptyRow(table) : tbody.querySelector('tr.' + EMPTY_ROW_CLASS);
     if (empty) { empty.hidden = matching.length > 0; }
 
-    updatePager(table, rows.length, pages);
+    updatePager(table, pages);
     updateCounts(table, matching.length, rows.length, from, to, v.query !== '');
   }
 
@@ -138,18 +139,18 @@
     label.appendChild(document.createTextNode('Rows per page '));
     var select = document.createElement('select');
     select.className = 'input';
-    for (var i = 0; i < PAGE_SIZES.length; i++) {
+    var sizes = pageSizesOf(table);
+    for (var i = 0; i < sizes.length; i++) {
       var option = document.createElement('option');
-      option.value = String(PAGE_SIZES[i]);
-      option.textContent = PAGE_SIZES[i] === 0 ? 'All' : String(PAGE_SIZES[i]);
-      option.selected = PAGE_SIZES[i] === v.size;
+      option.value = String(sizes[i]);
+      option.textContent = sizes[i] === 0 ? 'All' : String(sizes[i]);
+      option.selected = sizes[i] === v.size;
       select.appendChild(option);
     }
     label.appendChild(select);
     select.addEventListener('change', function () {
       v.size = parseInt(select.value, 10);
       v.page = 1;
-      savePageSize(v.size);
       render(table);
     });
 
@@ -187,12 +188,12 @@
     if (wrap.getBoundingClientRect().top < 0) { wrap.scrollIntoView(); }
   }
 
-  // The pager shows as soon as the table has more rows than the smallest page size.
-  function updatePager(table, total, pages) {
+  // The pager is always shown on a paginated table, even when everything fits on one page (the page size stays visible).
+  function updatePager(table, pages) {
     var pager = view(table).pager;
     if (!pager) { return; }
     var v = view(table);
-    pager.nav.hidden = total <= PAGE_SIZES[0];
+    pager.nav.hidden = false;
     var paged = v.size > 0;
     pager.previous.hidden = !paged;
     pager.next.hidden = !paged;
@@ -281,14 +282,18 @@
     var dataTables = document.querySelectorAll('table.data');
     for (var d = 0; d < dataTables.length; d++) { labelCells(dataTables[d]); }
 
+    var paginated = document.querySelectorAll('table[data-paginate]');
+    for (var p = 0; p < paginated.length; p++) {
+      if (paginated[p].tBodies.length) {
+        view(paginated[p]).size = pageDefaultOf(paginated[p]);
+        buildPager(paginated[p]);
+        render(paginated[p]);
+      }
+    }
+
     var tables = document.querySelectorAll('table[data-sortable]');
     for (var i = 0; i < tables.length; i++) {
       (function (table) {
-        if (table.hasAttribute('data-paginate') && table.tBodies.length) {
-          view(table).size = savedPageSize();
-          buildPager(table);
-          render(table);
-        }
         var headers = table.querySelectorAll('thead th[data-sort]');
         for (var h = 0; h < headers.length; h++) {
           sortButton(table, headers[h]);
@@ -308,8 +313,31 @@
     }
   }
 
-  // For tables whose rows are rendered later (wallet.js).
-  window.RwaTables = { label: labelCells };
+  // Back to the first page, then the page is applied to the rows (for tables whose rows are rendered later).
+  function refreshRows(table) {
+    view(table).page = 1;
+    render(table);
+  }
+
+  // Goes to the page that holds the row (a link to a row further down a paginated table).
+  function revealRow(row) {
+    var table = row.closest('table');
+    if (!table || !table._view || table._view.size === 0) { return; }
+    var rows = dataRows(table.tBodies[0]);
+    var position = -1;
+    var shown = 0;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i]._filtered) { continue; }
+      if (rows[i] === row) { position = shown; }
+      shown++;
+    }
+    if (position === -1) { return; }
+    table._view.page = Math.floor(position / table._view.size) + 1;
+    render(table);
+  }
+
+  // For tables whose rows are rendered later (wallet.js), and for links to a row (matrix.js).
+  window.RwaTables = { label: labelCells, refresh: refreshRows, reveal: revealRow };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

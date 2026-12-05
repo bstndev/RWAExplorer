@@ -70,7 +70,7 @@ public class MatrixReaderTests
         Assert.Equal(1, matrix.Facts.MultiIssuerRwaCount);
         Assert.Equal(0.75, matrix.Facts.MultiIssuerRwas[0].MostLiquidShare!.Value, 6);
 
-        RwaIssuerMatrix commodities = await reader.BuildAsync(new MatrixFilter { AssetType = "commodity" });
+        RwaIssuerMatrix commodities = await reader.BuildAsync(new MatrixFilter { AssetTypes = new List<string> { "commodity" } });
         Assert.Equal("gold", commodities.Rows.Single().RwaId);
     }
 

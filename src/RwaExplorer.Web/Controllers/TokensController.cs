@@ -27,12 +27,12 @@ public sealed class TokensController : Controller
 
     /// <summary>
     /// Every Solana token, filtered by the query string so other pages can link to a subset:
-    /// <c>/tokens?issuer=…&amp;issuer=…&amp;rwa=…&amp;type=…&amp;class=tradable|thin|illiquid|nodata&amp;q=…</c>.
+    /// <c>/tokens?issuer=…&amp;issuer=…&amp;rwa=…&amp;type=…&amp;class=tradable&amp;class=thin&amp;q=…</c>.
     /// Database only.
     /// </summary>
     [HttpGet("/tokens")]
     public async Task<IActionResult> Index(
-        [FromQuery] string[]? issuer, [FromQuery] string? rwa, [FromQuery] string[]? type, [FromQuery(Name = "class")] string? liquidityClass,
+        [FromQuery] string[]? issuer, [FromQuery] string? rwa, [FromQuery] string[]? type, [FromQuery(Name = "class")] string[]? liquidityClass,
         [FromQuery] string? q, CancellationToken ct)
     {
         IReadOnlyList<TokenStateRow> all = await _reader.LatestRowsAsync(ct);
@@ -41,7 +41,7 @@ public sealed class TokensController : Controller
             IssuerIds = Clean(issuer),
             RwaId = Blank(rwa),
             AssetTypes = Clean(type),
-            LiquidityClass = TokenCatalog.ParseClass(liquidityClass),
+            LiquidityClasses = TokenCatalog.ParseClasses(liquidityClass),
             Query = Blank(q),
         };
 

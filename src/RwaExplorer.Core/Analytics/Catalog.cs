@@ -25,7 +25,8 @@ public sealed record TokenListFilter
     /// </summary>
     public IReadOnlyList<string> AssetTypes { get; init; } = Array.Empty<string>();
 
-    public LiquidityClass? LiquidityClass { get; init; }
+    /// <summary>Liquidity classes kept (a token matches any of them). Empty means no filter.</summary>
+    public IReadOnlyList<LiquidityClass> LiquidityClasses { get; init; } = Array.Empty<LiquidityClass>();
 
     public string? Query { get; init; }
 
@@ -36,7 +37,7 @@ public sealed record TokenListFilter
             return string.IsNullOrWhiteSpace(RwaId)
                 && IssuerIds.Count == 0
                 && AssetTypes.Count == 0
-                && LiquidityClass == null
+                && LiquidityClasses.Count == 0
                 && string.IsNullOrWhiteSpace(Query);
         }
     }
@@ -71,10 +72,9 @@ public static class TokenCatalog
             kept = kept.Where(r => ContainsKey(filter.AssetTypes, KeyOrUnknown(r.AssetType)));
         }
 
-        if (filter.LiquidityClass != null)
+        if (filter.LiquidityClasses.Count > 0)
         {
-            LiquidityClass wanted = filter.LiquidityClass.Value;
-            kept = kept.Where(r => r.LiquidityClass == wanted);
+            kept = kept.Where(r => filter.LiquidityClasses.Contains(r.LiquidityClass));
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Query))
@@ -135,6 +135,27 @@ public static class TokenCatalog
         }
 
         return null;
+    }
+
+    /// <summary>Parses several query string values; unknown values are skipped, duplicates kept once.</summary>
+    public static List<LiquidityClass> ParseClasses(IEnumerable<string?>? values)
+    {
+        var parsed = new List<LiquidityClass>();
+        if (values == null)
+        {
+            return parsed;
+        }
+
+        foreach (string? value in values)
+        {
+            LiquidityClass? liquidityClass = ParseClass(value);
+            if (liquidityClass != null && !parsed.Contains(liquidityClass.Value))
+            {
+                parsed.Add(liquidityClass.Value);
+            }
+        }
+
+        return parsed;
     }
 
     /// <summary>The query string value of a liquidity class (inverse of <see cref="ParseClass"/>).</summary>

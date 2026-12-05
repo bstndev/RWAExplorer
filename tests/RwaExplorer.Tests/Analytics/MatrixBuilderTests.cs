@@ -155,7 +155,7 @@ public class MatrixBuilderTests
             Token("gold", "paxos", 2_000, 100, assetType: "commodity"),
         };
 
-        RwaIssuerMatrix matrix = MatrixBuilder.Build(tokens, new MatrixFilter { AssetType = "Commodity" });
+        RwaIssuerMatrix matrix = MatrixBuilder.Build(tokens, new MatrixFilter { AssetTypes = new List<string> { "Commodity" } });
 
         Assert.Equal("gold", Keys(matrix.Rows.Select(r => r.RwaId)));
         Assert.Equal("paxos", Keys(matrix.Columns.Select(c => c.IssuerId)));
@@ -329,7 +329,7 @@ public class MatrixBuilderTests
             Token("gold", "paxos", 2_000, 100, assetType: "commodity"),
         };
 
-        RwaIssuerMatrix matrix = MatrixBuilder.Build(tokens, new MatrixFilter { AssetType = " ", IssuerIds = new List<string> { "", " " } });
+        RwaIssuerMatrix matrix = MatrixBuilder.Build(tokens, new MatrixFilter { AssetTypes = new List<string> { " " }, IssuerIds = new List<string> { "", " " } });
 
         Assert.Equal(2, matrix.Rows.Count);
     }

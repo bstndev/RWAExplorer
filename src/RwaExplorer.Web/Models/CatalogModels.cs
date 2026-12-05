@@ -7,6 +7,13 @@ namespace RwaExplorer.Web.Models;
 /// <summary>An option of a filter drop-down: query string value, label, number of tokens.</summary>
 public sealed record FilterOption(string Value, string Label, int Count);
 
+/// <summary>Liquidity class pills (check boxes) shared by the RWA, token and matrix pages.</summary>
+/// <param name="Name">Query string parameter.</param>
+/// <param name="Selected">Query string values of the classes ticked; none ticked means every class.</param>
+/// <param name="ShowCounts">Show the number of items of each class.</param>
+public sealed record ClassFilterModel(
+    string Name, IReadOnlyList<FilterOption> Options, IReadOnlyList<string> Selected, bool ShowCounts);
+
 /// <summary>Token table shared by the token list and the issuer page.</summary>
 /// <param name="TableId">Id of the table element (the text filter targets it).</param>
 public sealed record TokenTableModel(IReadOnlyList<TokenStateRow> Rows, string TableId, bool ShowIssuer = true);
@@ -65,14 +72,14 @@ public sealed record RwaListItem(
 public sealed record RwaListModel(
     IReadOnlyList<RwaListItem> Items,
     IReadOnlyList<string> SelectedTypes,
-    LiquidityClass? LiquidityClass,
+    IReadOnlyList<LiquidityClass> LiquidityClasses,
     IReadOnlyList<FilterOption> AssetTypes,
     IReadOnlyList<FilterOption> Classes)
 {
     /// <summary>True when at least one filter is applied.</summary>
     public bool IsFiltered
     {
-        get { return SelectedTypes.Count > 0 || LiquidityClass != null; }
+        get { return SelectedTypes.Count > 0 || LiquidityClasses.Count > 0; }
     }
 }
 
@@ -86,7 +93,9 @@ public sealed record RwaDetailModel(
     RwaVersionComparison Comparison,
     double? Change24hPct,
     IReadOnlyDictionary<int, TokenDepth> Depths,
-    double DepthMinLiquidityUsd);
+    double DepthMinLiquidityUsd,
+    IReadOnlyList<LiquidityClass> LiquidityClasses,
+    IReadOnlyList<FilterOption> Classes);
 
 /// <summary>A row of /issuers.</summary>
 public sealed record IssuerListItem(string IssuerId, string Name, bool IsKnown, MarketAggregate Aggregate);
@@ -95,12 +104,16 @@ public sealed record IssuerListItem(string IssuerId, string Name, bool IsKnown, 
 public sealed record IssuerListModel(IReadOnlyList<IssuerListItem> Items);
 
 /// <summary>/issuer/{id}</summary>
-/// <param name="Rows">Every token of the issuer: the table lists them all and the class breakdown counts them.</param>
+/// <param name="Rows">Every token of the issuer: the class breakdown counts them.</param>
+/// <param name="Shown">The tokens left by the class filter: the table lists them.</param>
 public sealed record IssuerDetailModel(
     Issuer Issuer,
     MarketAggregate? Aggregate,
     IReadOnlyList<TokenStateRow> Rows,
-    IReadOnlyList<MarketAggregate> ByAssetType);
+    IReadOnlyList<MarketAggregate> ByAssetType,
+    IReadOnlyList<TokenStateRow> Shown,
+    IReadOnlyList<LiquidityClass> LiquidityClasses,
+    IReadOnlyList<FilterOption> Classes);
 
 /// <summary>/about</summary>
 public sealed record AboutModel(

@@ -46,14 +46,26 @@ else
         }
     </section>
 
+    List<RwaVersion> shown = Model.Comparison.Versions
+        .Where(v => Model.LiquidityClasses.Count == 0 || Model.LiquidityClasses.Contains(v.Token.LiquidityClass))
+        .ToList();
+
     <section class="section" aria-labelledby="h-versions">
         <header class="section__head">
             <h2 class="section__title" id="h-versions">Versions compared</h2>
-            <div class="section__tools">
-                <input class="input" type="search" placeholder="Filter…" data-filter-for="versions" aria-label="Filter versions" />
-            </div>
         </header>
         <div class="section__body">
+            <form class="filters" method="get" action="@Links.Rwa(rwa.Id)" role="search" aria-label="Filter versions" data-autosubmit>
+                <label class="field field--grow">
+                    <span class="field__label">Search</span>
+                    <input class="input" type="search" placeholder="Filter versions…" data-filter-for="versions" />
+                </label>
+                <partial name="_ClassFilter" model="@(new ClassFilterModel("class", Model.Classes, Model.LiquidityClasses.Select(c => TokenCatalog.ClassKey(c)).ToList(), true))" />
+                @if (Model.LiquidityClasses.Count > 0)
+                {
+                    <div class="actions"><a class="btn" href="@Links.Rwa(rwa.Id)">Clear filters</a></div>
+                }
+            </form>
             <div class="table-wrap" role="region" tabindex="0" aria-label="Versions (scrolls sideways)">
                 <table class="data" id="versions" data-sortable data-paginate>
                     <caption class="sr-only">Solana versions of @rwa.Name</caption>
@@ -70,7 +82,7 @@ else
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (RwaVersion v in Model.Comparison.Versions)
+                        @foreach (RwaVersion v in shown)
                         {
                             TokenStateRow t = v.Token;
                             TokenDepth? d = Model.Depths.ContainsKey(t.TokenId) ? Model.Depths[t.TokenId] : null;
@@ -107,7 +119,7 @@ else
                 </table>
             </div>
             <div class="grid-footer">
-                <p class="list-count"><span data-count-for="versions" data-noun="versions">@DisplayFormat.Count(Model.Comparison.Versions.Count) @(Model.Comparison.Versions.Count == 1 ? "version" : "versions")</span></p>
+                <p class="list-count"><span data-count-for="versions" data-noun="versions">@DisplayFormat.Count(shown.Count) @(shown.Count == 1 ? "version" : "versions")</span></p>
                 <p class="attribution">Price: CoinGecko price of each version (onchain DEX price when it has none).@(depthAsOf == null ? "" : " Depth as of " + DisplayFormat.DateTimeUtc(depthAsOf.Value) + ".") Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a></p>
             </div>
         </div>
@@ -116,4 +128,5 @@ else
 
 @section Scripts {
     <script src="~/js/table.js" asp-append-version="true"></script>
+    <script src="~/js/catalog.js" asp-append-version="true"></script>
 }

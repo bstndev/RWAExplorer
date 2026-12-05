@@ -24,11 +24,11 @@ public sealed class RwasController : Controller
 
     /// <summary>
     /// Every RWA tokenized on Solana; <c>?type=stock&amp;type=bond</c> keeps those asset types,
-    /// <c>?class=tradable|thin|illiquid|nodata</c> keeps the RWAs whose best class is that one.
+    /// <c>?class=tradable&amp;class=thin</c> keeps the RWAs whose best class is one of them.
     /// </summary>
     [HttpGet("/rwas")]
     public async Task<IActionResult> Index(
-        [FromQuery] string[]? type, [FromQuery(Name = "class")] string? liquidityClass, CancellationToken ct)
+        [FromQuery] string[]? type, [FromQuery(Name = "class")] string[]? liquidityClass, CancellationToken ct)
     {
         IReadOnlyList<TokenStateRow> all = await _reader.LatestRowsAsync(ct);
         var assetTypes = new List<string>();
@@ -43,7 +43,7 @@ public sealed class RwasController : Controller
             }
         }
 
-        LiquidityClass? wantedClass = TokenCatalog.ParseClass(liquidityClass);
+        List<LiquidityClass> wantedClasses = TokenCatalog.ParseClasses(liquidityClass);
         IReadOnlyList<TokenStateRow> rows = all;
         if (assetTypes.Count > 0)
         {
@@ -74,18 +74,19 @@ public sealed class RwasController : Controller
         }
 
         List<RwaListItem> items = candidates;
-        if (wantedClass != null)
+        if (wantedClasses.Count > 0)
         {
-            items = candidates.Where(i => i.BestClass == wantedClass.Value).ToList();
+            items = candidates.Where(i => wantedClasses.Contains(i.BestClass)).ToList();
         }
 
         return View(new RwaListModel(
-            items, assetTypes, wantedClass, CatalogPresenter.AssetTypeOptions(all), classOptions));
+            items, assetTypes, wantedClasses, CatalogPresenter.AssetTypeOptions(all), classOptions));
     }
 
     /// <summary>One RWA: its Solana versions side by side, with their ±2 % depth.</summary>
     [HttpGet("/rwa/{id}")]
-    public async Task<IActionResult> Detail(string id, CancellationToken ct)
+    public async Task<IActionResult> Detail(
+        string id, [FromQuery(Name = "class")] string[]? liquidityClass, CancellationToken ct)
     {
         Rwa? rwa = await _reader.FindRwaAsync(id, ct);
         if (rwa == null)
@@ -110,7 +111,16 @@ public sealed class RwasController : Controller
         IReadOnlyList<TokenDepth> depthRows = await _depth.GetAsync(rwa.Id, ct);
         Dictionary<int, TokenDepth> depths = depthRows.ToDictionary(d => d.TokenId);
 
-        var model = new RwaDetailModel(rwa, aggregate, comparison, TokenCatalog.MedianChange24hPct(versions), depths, _depth.MinLiquidityUsd);
+        var classOptions = new List<FilterOption>();
+        foreach (LiquidityClass c in new[] { LiquidityClass.Tradable, LiquidityClass.Thin, LiquidityClass.Illiquid, LiquidityClass.NoData })
+        {
+            classOptions.Add(new FilterOption(
+                TokenCatalog.ClassKey(c), LiquidityText.Label(c), versions.Count(v => v.LiquidityClass == c)));
+        }
+
+        var model = new RwaDetailModel(
+            rwa, aggregate, comparison, TokenCatalog.MedianChange24hPct(versions), depths, _depth.MinLiquidityUsd,
+            TokenCatalog.ParseClasses(liquidityClass), classOptions);
         return View(model);
     }
 }

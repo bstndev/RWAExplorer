@@ -2,9 +2,10 @@
 //
 //   - Cell tooltips that also work with the keyboard (focus) and on touch screens: the first tap on a cell
 //     shows its details, a second tap opens the token. Without script, the native title is used.
-//   - Filters apply as soon as they change, and blank filters are left out of the shareable URL. The issuer
-//     picker applies when it closes, so several issuers can be ticked with a single reload.
-//   - A link to a row that the default view does not show ("/matrix#rwa-{id}") opens the full view at that row.
+//   - Filters apply as soon as they change (asset type, liquidity class, multi-issuer). The issuer picker applies
+//     when it closes, so several issuers can be ticked with a single reload. Unticked boxes are not sent, so the
+//     shareable URL carries only the filters in use.
+//   - Rows are paged by table.js (25 per page); a link to a row on another page ("/matrix#rwa-{id}") opens that page.
 (function () {
   'use strict';
 
@@ -97,20 +98,6 @@
     var form = document.querySelector('form[data-matrix-filters]');
     if (!form) { return; }
 
-    form.addEventListener('submit', function () {
-      // Leave blank filters out of the URL: "/matrix?type=stock" rather than "/matrix?type=stock&issuer=".
-      var fields = form.querySelectorAll('select');
-      for (var i = 0; i < fields.length; i++) {
-        if (fields[i].value === '') { fields[i].disabled = true; }
-      }
-    });
-
-    // Back/forward cache: the page may come back with the blank filters still disabled.
-    window.addEventListener('pageshow', function () {
-      var selects = form.querySelectorAll('select');
-      for (var i = 0; i < selects.length; i++) { selects[i].disabled = false; }
-    });
-
     function apply() {
       if (typeof form.requestSubmit === 'function') { form.requestSubmit(); } else { form.submit(); }
     }
@@ -175,19 +162,16 @@
     window.scrollTo(window.pageXOffset, Math.max(0, pageTop));
   }
 
-  // Links from other pages point at "/matrix#rwa-{id}". When that row is beyond the rows shown by default,
-  // reload the full view at the same row.
+  // Links from other pages point at "/matrix#rwa-{id}". The row can be on another page of the matrix:
+  // table.js goes to its page first.
   function revealTarget() {
     var hash = window.location.hash;
     if (hash.indexOf('#rwa-') !== 0) { return; }
     var row = document.getElementById(decodeURIComponent(hash.substring(1)));
-    if (row) {
-      hide();
-      scrollToRow(row);
-      return;
-    }
-    var wrap = document.querySelector('.mx-wrap[data-show-all-url]');
-    if (wrap) { window.location.replace(wrap.getAttribute('data-show-all-url') + hash); }
+    if (!row) { return; }
+    if (row.hidden && window.RwaTables) { window.RwaTables.reveal(row); }
+    hide();
+    scrollToRow(row);
   }
 
   function init() {

@@ -3,13 +3,12 @@
     ViewData["Title"] = "Solana RWA tokens";
     ViewData["Wide"] = true;
     TokenListFilter f = Model.Filter;
-    string? classKey = f.LiquidityClass == null ? null : TokenCatalog.ClassKey(f.LiquidityClass.Value);
 }
 
 <header class="page-header">
     <div class="page-header__main">
         <h1 class="page-title">Tokens</h1>
-        <p class="lede">Every tokenized real-world asset on Solana: one row per mint. Filter, sort, then open a token for its pools and depth.</p>
+        <p class="lede">Every tokenized real-world asset on Solana: one row per mint.</p>
     </div>
     @await Component.InvokeAsync("DataFreshness")
 </header>
@@ -30,22 +29,7 @@
                 <span class="field__label">Search</span>
                 <input class="input" type="search" name="q" value="@f.Query" placeholder="Token, RWA, issuer, mint…" data-filter-for="tokens" />
             </label>
-            <fieldset class="seg-filter">
-                <legend class="field__label">Liquidity class</legend>
-                <div class="seg-filter__items">
-                    <label class="seg-filter__item">
-                        <input type="radio" name="class" value="" checked="@(classKey == null)" />
-                        <span>All</span>
-                    </label>
-                    @foreach (FilterOption o in Model.Classes)
-                    {
-                        <label class="seg-filter__item">
-                            <input type="radio" name="class" value="@o.Value" checked="@(o.Value == classKey)" />
-                            <span><i class="seg-dot seg-dot--@o.Value" aria-hidden="true"></i>@o.Label <em>@DisplayFormat.Count(o.Count)</em></span>
-                        </label>
-                    }
-                </div>
-            </fieldset>
+            <partial name="_ClassFilter" model="@(new ClassFilterModel("class", Model.Classes, f.LiquidityClasses.Select(c => TokenCatalog.ClassKey(c)).ToList(), true))" />
             @if (!f.IsEmpty)
             {
                 <div class="actions">

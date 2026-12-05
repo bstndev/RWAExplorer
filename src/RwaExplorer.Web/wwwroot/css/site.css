@@ -308,7 +308,7 @@ main.shell {
 }
 
 .lede {
-  max-width: var(--prose-width);
+  max-width: none;
   color: var(--color-text-secondary);
 }
 
@@ -1052,6 +1052,11 @@ a.kpi__sub {
   flex: 1 1 16rem;
 }
 
+/* The clear button is as tall as the controls of the row. */
+.filters .btn {
+  min-height: var(--control-height);
+}
+
 .field__label {
   padding: 0;
   font-size: var(--text-2xs);
@@ -1621,6 +1626,10 @@ td.cell-inline {
   position: relative;
 }
 
+.field--grow .mx-multi > summary {
+  max-width: none;
+}
+
 .mx-multi > summary {
   display: flex;
   align-items: center;
@@ -1796,7 +1805,14 @@ td.cell-inline {
   box-shadow: inset var(--border-width-marker) 0 0 var(--color-accent);
 }
 
-/* A cell: the main token of the issuer for this RWA, tinted by its liquidity class. */
+/* The data cell gives all its room to the token block: no padding, and a height of 1px that lets the block's
+   height: 100% fill the row (the row grows with the RWA name on its left). */
+.mx tbody td {
+  height: 1px;
+  padding: 0;
+}
+
+/* A cell: the main token of the issuer for this RWA, tinted by its liquidity class, filling the whole table cell. */
 .mx-cell {
   --cell: var(--color-class-nodata);
   --cell-bg: var(--color-class-nodata-bg);
@@ -1804,25 +1820,26 @@ td.cell-inline {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
-  max-width: 6.5rem;
-  min-height: 28px;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 36px;
   padding: var(--space-1) var(--space-2);
   background: var(--cell-bg);
-  border: var(--border-width) solid var(--cell);
-  border-radius: var(--radius-sm);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--cell);
   color: var(--color-text-primary);
 }
 
 .mx-cell:hover,
 .mx-cell:focus-visible {
   text-decoration: none;
-  box-shadow: inset 0 0 0 1px var(--cell);
+  box-shadow: inset 0 0 0 2px var(--cell);
 }
 
 .mx-cell--tradable { --cell: var(--color-class-tradable); --cell-bg: var(--color-class-tradable-bg); }
 .mx-cell--thin { --cell: var(--color-class-thin); --cell-bg: var(--color-class-thin-bg); }
 .mx-cell--illiquid { --cell: var(--color-class-illiquid); --cell-bg: var(--color-class-illiquid-bg); }
-.mx-cell--nodata { --cell: var(--color-class-nodata); --cell-bg: var(--color-class-nodata-bg); border-style: dashed; }
+.mx-cell--nodata { --cell: var(--color-class-nodata); --cell-bg: var(--color-class-nodata-bg); }
 
 /* A cell whose class is not selected by the liquidity filter: kept, so the row's alternatives stay readable. */
 .mx-cell.is-dimmed {
@@ -1842,6 +1859,7 @@ td.cell-inline {
 }
 
 .mx-ticker {
+  max-width: 5rem;
   margin-right: auto;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2149,7 +2167,7 @@ td.cell-inline {
     min-width: 5rem;
   }
 
-  .mx-cell {
-    max-width: 6rem;
+  .mx-ticker {
+    max-width: 4.5rem;
   }
 }

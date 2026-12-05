@@ -53,7 +53,7 @@ public class TokenCatalogTests
         IReadOnlyList<TokenStateRow> kept = TokenCatalog.Filter(rows, new TokenListFilter
         {
             IssuerIds = new List<string> { "XSTOCKS" },
-            LiquidityClass = LiquidityClass.Tradable,
+            LiquidityClasses = new[] { LiquidityClass.Tradable },
             AssetTypes = new List<string> { "Stock" },
         });
 

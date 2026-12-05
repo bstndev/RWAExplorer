@@ -46,9 +46,9 @@ public class MatrixQueryTests
     [Fact]
     public void Blank_values_mean_no_filter()
     {
-        MatrixFilter filter = MatrixQuery.ToFilter("  ", "", null);
+        MatrixFilter filter = MatrixQuery.ToFilter(new List<string?> { "  " }, new List<string?> { "" }, null, null);
 
-        Assert.Null(filter.AssetType);
+        Assert.Empty(filter.AssetTypes);
         Assert.Empty(filter.SelectedIssuers());
         Assert.False(filter.MultiIssuerOnly);
         Assert.False(filter.FiltersLiquidity);
@@ -59,9 +59,9 @@ public class MatrixQueryTests
     [Fact]
     public void Values_are_trimmed_and_the_asset_type_lower_cased()
     {
-        MatrixFilter filter = MatrixQuery.ToFilter(" Stock ", " xstocks ", "true");
+        MatrixFilter filter = MatrixQuery.ToFilter(new List<string?> { " Stock " }, new List<string?> { " xstocks " }, "true", null);
 
-        Assert.Equal("stock", filter.AssetType);
+        Assert.Equal("stock", Assert.Single(filter.AssetTypes));
         Assert.Equal("xstocks", Assert.Single(filter.SelectedIssuers()));
         Assert.True(filter.MultiIssuerOnly);
         Assert.True(MatrixQuery.IsFiltered(filter));
@@ -108,15 +108,13 @@ public class MatrixQueryTests
     {
         var filter = new MatrixFilter
         {
-            AssetType = "stock",
+            AssetTypes = new List<string> { "stock", "commodity" },
             IssuerIds = new List<string> { "a&b", "c" },
             MultiIssuerOnly = true,
             LiquidityClasses = new[] { LiquidityClass.NoData },
         };
 
-        Assert.Equal("/matrix?type=stock&issuer=a%26b&issuer=c&multi=true&liq=nodata", MatrixQuery.Url(filter));
-        Assert.Equal("/matrix?type=stock&issuer=a%26b&issuer=c&multi=true&liq=nodata&all=true", MatrixQuery.Url(filter, true));
-        Assert.Equal("/matrix?all=true", MatrixQuery.Url(MatrixFilter.None, true));
+        Assert.Equal("/matrix?type=stock&type=commodity&issuer=a%26b&issuer=c&multi=true&liq=nodata", MatrixQuery.Url(filter));
     }
 }
 
@@ -133,12 +131,13 @@ public class MatrixPageModelTests
             MatrixTestData.Token("tesla", "xstocks", 300, 30),
         };
 
-        MatrixPageModel page = MatrixPageModel.Create(tokens, new MatrixFilter { AssetType = "commodity" }, false);
+        MatrixPageModel page = MatrixPageModel.Create(tokens, new MatrixFilter { AssetTypes = new List<string> { "commodity" } });
 
         Assert.Equal("gold", Assert.Single(page.Rows).RwaId);
         Assert.Equal("paxos", Assert.Single(page.ColumnIndexes.Select(i => page.Matrix.Columns[i].IssuerId)));
         Assert.Equal("stock,commodity", string.Join(",", page.AssetTypes.Select(o => o.Value)));
-        Assert.Equal("Stocks (2)", page.AssetTypes[0].Label);
+        Assert.Equal("Stocks", page.AssetTypes[0].Label);
+        Assert.Equal(2, page.AssetTypes[0].Count);
         Assert.Equal("xstocks,paxos,ondo", string.Join(",", page.Issuers.Select(o => o.Value)));
         Assert.Equal("XSTOCKS (2 RWAs)", page.Issuers[0].Label);
         Assert.Equal("PAXOS (1 RWA)", page.Issuers[1].Label);
@@ -146,10 +145,10 @@ public class MatrixPageModelTests
     }
 
     [Fact]
-    public void Shows_the_largest_rows_by_default_and_every_row_on_request()
+    public void Every_row_is_returned_largest_first_and_every_issuer_with_a_token_keeps_its_column()
     {
         var tokens = new List<TokenStateRow>();
-        for (int i = 0; i < MatrixPageModel.RowLimit + 5; i++)
+        for (int i = 0; i < 105; i++)
         {
             tokens.Add(MatrixTestData.Token("rwa" + i.ToString("000"), "xstocks", 10_000 - i, 10));
         }
@@ -158,18 +157,13 @@ public class MatrixPageModelTests
 
         // Both issuers named: "ondo", with a single RWA, is not among the default issuers.
         var filter = new MatrixFilter { IssuerIds = new List<string> { "xstocks", "ondo" } };
-        MatrixPageModel top = MatrixPageModel.Create(tokens, filter, false);
-        MatrixPageModel all = MatrixPageModel.Create(tokens, filter, true);
+        MatrixPageModel page = MatrixPageModel.Create(tokens, filter);
 
-        Assert.Equal(MatrixPageModel.RowLimit, top.Rows.Count);
-        Assert.Equal(6, top.HiddenRowCount);
-        Assert.Equal("rwa000", top.Rows[0].RwaId);
-        Assert.Equal("/matrix?issuer=xstocks&issuer=ondo&all=true", top.ShowAllUrl);
-        // "ondo" only has the smallest RWA, which is not shown: no empty column for it.
-        Assert.Single(top.ColumnIndexes);
-        Assert.Equal(MatrixPageModel.RowLimit + 6, all.Rows.Count);
-        Assert.Equal(0, all.HiddenRowCount);
-        Assert.Equal(2, all.ColumnIndexes.Count);
+        // The browser pages the rows, so the page holds all of them and the columns do not change from page to page.
+        Assert.Equal(106, page.Rows.Count);
+        Assert.Equal("rwa000", page.Rows[0].RwaId);
+        Assert.Equal("tiny", page.Rows[105].RwaId);
+        Assert.Equal(2, page.ColumnIndexes.Count);
     }
 
     [Fact]
@@ -192,7 +186,7 @@ public class MatrixPageModelTests
             tokens.Add(MatrixTestData.Token(rwa, "three", 100, 10));
         }
 
-        MatrixPageModel page = MatrixPageModel.Create(tokens, new MatrixFilter { AssetType = "stock" }, false);
+        MatrixPageModel page = MatrixPageModel.Create(tokens, new MatrixFilter { AssetTypes = new List<string> { "stock" } });
 
         // 4 RWAs or more; the column of tokens without issuer is never a default.
         Assert.True(page.UsesDefaultIssuers);
@@ -203,12 +197,11 @@ public class MatrixPageModelTests
         Assert.False(page.IsIssuerSelected("three"));
         Assert.Equal("Main issuers (2)", page.IssuerSummary);
         // The URL is unchanged: the defaults are not written into it, and the type is the only filter set.
-        Assert.Equal("/matrix?type=stock&all=true", page.ShowAllUrl);
         Assert.Equal("/matrix?type=stock", page.DefaultIssuersUrl);
         Assert.Equal("/matrix?type=stock&issuer=big&issuer=four&issuer=three&issuer=" + MarketAggregator.UnknownKey, page.AllIssuersUrl);
-        Assert.False(MatrixPageModel.Create(tokens, MatrixFilter.None, false).IsFiltered);
+        Assert.False(MatrixPageModel.Create(tokens, MatrixFilter.None).IsFiltered);
 
-        MatrixPageModel every = MatrixPageModel.Create(tokens, new MatrixFilter { IssuerIds = new List<string> { "big", "four", "three", MarketAggregator.UnknownKey } }, false);
+        MatrixPageModel every = MatrixPageModel.Create(tokens, new MatrixFilter { IssuerIds = new List<string> { "big", "four", "three", MarketAggregator.UnknownKey } });
         Assert.False(every.UsesDefaultIssuers);
         Assert.Equal("All issuers", every.IssuerSummary);
         Assert.Contains(every.Rows, r => r.RwaId == "f");
@@ -224,9 +217,9 @@ public class MatrixPageModelTests
             MatrixTestData.Token("gold", "paxos", 800, 80),
         };
 
-        MatrixPageModel none = MatrixPageModel.Create(tokens, MatrixFilter.None, false);
-        MatrixPageModel one = MatrixPageModel.Create(tokens, new MatrixFilter { IssuerIds = new List<string> { "ondo" } }, false);
-        MatrixPageModel two = MatrixPageModel.Create(tokens, new MatrixFilter { IssuerIds = new List<string> { "ondo", "paxos" } }, false);
+        MatrixPageModel none = MatrixPageModel.Create(tokens, MatrixFilter.None);
+        MatrixPageModel one = MatrixPageModel.Create(tokens, new MatrixFilter { IssuerIds = new List<string> { "ondo" } });
+        MatrixPageModel two = MatrixPageModel.Create(tokens, new MatrixFilter { IssuerIds = new List<string> { "ondo", "paxos" } });
 
         Assert.Equal("All issuers", none.IssuerSummary);
         Assert.Equal("ONDO", one.IssuerSummary);
@@ -247,8 +240,8 @@ public class MatrixPageModelTests
         };
         var filter = new MatrixFilter { LiquidityClasses = new[] { LiquidityClass.Tradable } };
 
-        MatrixPageModel page = MatrixPageModel.Create(tokens, filter, false);
-        MatrixPageModel unfiltered = MatrixPageModel.Create(tokens, MatrixFilter.None, false);
+        MatrixPageModel page = MatrixPageModel.Create(tokens, filter);
+        MatrixPageModel unfiltered = MatrixPageModel.Create(tokens, MatrixFilter.None);
         MatrixRow row = Assert.Single(page.Rows);
 
         Assert.False(page.IsDimmed(row.CellFor("xstocks")!));
@@ -262,7 +255,7 @@ public class MatrixPageModelTests
     [Fact]
     public void An_empty_database_has_no_data_and_no_key_fact()
     {
-        MatrixPageModel page = MatrixPageModel.Create(Array.Empty<TokenStateRow>(), MatrixFilter.None, false);
+        MatrixPageModel page = MatrixPageModel.Create(Array.Empty<TokenStateRow>(), MatrixFilter.None);
 
         Assert.False(page.HasData);
         Assert.Empty(page.Rows);

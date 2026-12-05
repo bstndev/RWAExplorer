@@ -8,8 +8,10 @@ public sealed record MatrixFilter
     /// <summary>No filter: every RWA and every issuer.</summary>
     public static MatrixFilter None { get; } = new MatrixFilter();
 
-    /// <summary>Keep only the RWAs of this asset type (case-insensitive).</summary>
-    public string? AssetType { get; init; }
+    /// <summary>
+    /// Keep only the RWAs of these asset types (case-insensitive; an RWA matches any of them). Empty: every type.
+    /// </summary>
+    public IReadOnlyList<string> AssetTypes { get; init; } = Array.Empty<string>();
 
     /// <summary>
     /// Compare these issuers: only their columns are shown, and only the RWAs that at least one of them tokenizes
@@ -271,10 +273,14 @@ public static class MatrixBuilder
 
     private static bool Keep(List<TokenStateRow> rwaTokens, MatrixFilter filter, HashSet<string> issuers)
     {
-        if (!string.IsNullOrWhiteSpace(filter.AssetType))
+        List<string> wantedTypes = filter.AssetTypes
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Select(t => t.Trim())
+            .ToList();
+        if (wantedTypes.Count > 0)
         {
             string? assetType = rwaTokens[0].AssetType;
-            if (!string.Equals(assetType, filter.AssetType.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (!wantedTypes.Any(wanted => string.Equals(assetType, wanted, StringComparison.OrdinalIgnoreCase)))
             {
                 return false;
             }

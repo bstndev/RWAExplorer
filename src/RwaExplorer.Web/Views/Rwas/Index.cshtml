@@ -1,7 +1,6 @@
 @model RwaListModel
 @{
     ViewData["Title"] = "Tokenized RWAs on Solana";
-    string? classKey = Model.LiquidityClass == null ? null : TokenCatalog.ClassKey(Model.LiquidityClass.Value);
 }
 
 <header class="page-header">
@@ -23,22 +22,7 @@
                 <span class="field__label">Search</span>
                 <input class="input" type="search" placeholder="Filter RWAs…" data-filter-for="rwas" />
             </label>
-            <fieldset class="seg-filter">
-                <legend class="field__label">Liquidity class</legend>
-                <div class="seg-filter__items">
-                    <label class="seg-filter__item">
-                        <input type="radio" name="class" value="" checked="@(classKey == null)" />
-                        <span>All</span>
-                    </label>
-                    @foreach (FilterOption o in Model.Classes)
-                    {
-                        <label class="seg-filter__item">
-                            <input type="radio" name="class" value="@o.Value" checked="@(o.Value == classKey)" />
-                            <span><i class="seg-dot seg-dot--@o.Value" aria-hidden="true"></i>@o.Label <em>@DisplayFormat.Count(o.Count)</em></span>
-                        </label>
-                    }
-                </div>
-            </fieldset>
+            <partial name="_ClassFilter" model="@(new ClassFilterModel("class", Model.Classes, Model.LiquidityClasses.Select(c => TokenCatalog.ClassKey(c)).ToList(), true))" />
             @if (Model.IsFiltered)
             {
                 <div class="actions"><a class="btn" href="/rwas">Clear filters</a></div>
