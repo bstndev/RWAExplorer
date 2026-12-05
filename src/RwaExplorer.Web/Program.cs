@@ -154,9 +154,6 @@ app.MapPost("/admin/sync/{job}", async (string job, HttpRequest request, SyncRun
     return Results.Ok(outcome);
 });
 
-// The daily read lives on the dashboard: old report links land there.
-app.MapGet("/report/{**rest}", () => Results.Redirect("/"));
-
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
