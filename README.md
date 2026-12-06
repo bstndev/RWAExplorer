@@ -2,16 +2,29 @@
 
 > See what tokenized real-world assets on Solana are really worth — and how much of it you can actually trade.
 
-Built for the **Long Tail** hackathon (CoinGecko API × Superteam), Analytics track.
+**Live app: https://rwaexplorer.online** · Built for the **Long Tail** hackathon (CoinGecko API × Superteam),
+Analytics track.
 
-🚧 Work in progress.
+Tokenized stocks, ETFs and gold are now issued on Solana by several issuers at once, and the headline figure is
+always the tokenized value. RWAExplorer puts that figure next to the one a holder needs before buying: how much
+onchain DEX liquidity stands behind each token, and which of the competing versions of the same asset can actually
+be traded.
 
-## Planned
+On 6 Dec 2026, Solana held **$909.5M** of verified tokenized value but only **$46.9M** of DEX liquidity (5.2%).
+Only **75 of 1,436** RWA tokens were deep enough to absorb a trade. 252 RWAs exist in 2 or more versions, and in
+98 of the 110 that trade in several versions, one version holds 80% or more of the liquidity.
 
-- Solana RWA dashboard: tokenized value vs onchain liquidity
-- RWA × issuer matrix on Solana
-- Liquidity reality check (Tradable / Thin / Illiquid)
-- Wallet RWA exposure (connect a Solana wallet or paste an address)
+## What it shows
+
+| | |
+|---|---|
+| ![Dashboard: tokenized value vs onchain liquidity](docs/screenshots/dashboard.png) | ![RWA page: six versions of gold compared](docs/screenshots/rwa-gold.png) |
+| **Dashboard**: the Solana RWA market in value and in liquidity, the most liquid and most traded tokens, and a liquidity reality check of every token. | **RWA page**: every Solana version of one asset side by side, with price vs median, value, DEX liquidity, ±2% depth and liquidity class. |
+| ![RWA × issuer matrix](docs/screenshots/matrix.png) | ![Wallet RWA exposure](docs/screenshots/wallet.png) |
+| **Matrix**: which issuer tokenizes which asset on Solana, colored by liquidity class, with a star on the most liquid version. | **Wallet**: the RWAs a Solana wallet holds, what they are worth and how easily each position could be sold. |
+
+Also: lists of RWAs, issuers and tokens with filters and sorting, an issuer page, a token page with its live DEX
+pools, and a [methodology page](https://rwaexplorer.online/about) that explains every number.
 
 ## Run locally
 
@@ -45,6 +58,76 @@ dotnet run --project src/RwaExplorer.Web --urls http://localhost:5080
 
 Then open http://localhost:5080. On first start the shipped database is copied to `src/RwaExplorer.Web/data/`
 (the shipped file is never modified).
+
+## How CoinGecko API is used
+
+CoinGecko is the only data source: the RWA catalog, prices, market caps and every onchain Solana figure come from
+it. Two scheduled jobs store what they read in SQLite (catalog daily, market hourly), so pages are served from the
+database. A visit costs no API call, except a token page's pools, a wallet lookup and, on a live instance, a depth
+refresh in the background.
+
+| Endpoint | Used by | What for |
+|---|---|---|
+| `/rwas/issuers/list` | catalog job | The issuers of tokenized RWAs |
+| `/rwas/issuers/{id}` | catalog job | Each issuer's tokens; the app keeps the Solana mints (1,436) |
+| `/rwas/markets` | catalog job | All RWAs with their tokenized market cap, to match a new Solana mint to its RWA by name |
+| `/rwas/list` | catalog job | Remaining RWA ids, as extra candidates for that match |
+| `/rwas/{id}?tokens=true` | catalog job | Confirms the RWA of a new mint and gives its asset type |
+| `/onchain/networks/solana/tokens/multi/{addresses}` | market job | Solana supply, DEX price, DEX liquidity and 24 h volume, 50 mints per call |
+| `/coins/markets?ids=…` | market job | Reference price of each token's coin, and its global market cap (all chains) to cap the Solana value |
+| `/rwas/markets?ids=…` | market job | Aggregated tokenized price of the RWA, the fallback reference price |
+| `/rwas/{id}/tickers?depth=true` | `sync depth`; with the scheduler on, an RWA or token page whose depth is over 60 min old | Cost to move each DEX pool's price by ±2% (paid plan) |
+| `/onchain/networks/solana/tokens/{mint}/pools` | token page, cached 10 min | The token's DEX pools, live |
+| `/onchain/wallets/{address}/balances?networks=solana` | wallet page, kept 60 s in memory | The wallet's token balances (paid plan) |
+| `/ping` | `/health?api=true` | Checks that the API is reachable |
+
+Without a paid plan, depth shows "n/a" and the wallet page says it needs one; everything else works with a free
+Demo key. The client throttles itself to the plan's rate limit and retries 429 and 5xx responses with backoff.
+
+## How Solana is used
+
+- **Solana is the scope.** Only RWAs with a token on Solana are listed, and every value, liquidity and class is
+  about the Solana version: supply minted on Solana, liquidity in Solana DEX pools, volume traded on Solana.
+- **Onchain data**, through CoinGecko's onchain API (GeckoTerminal): token supply, DEX price, pools, reserves and
+  volume, read by mint address. A token's identity is its mint address, and token pages link to Solscan to check it.
+- **Wallet connection** with the [Wallet Standard](https://github.com/wallet-standard/wallet-standard) (Phantom,
+  Solflare, Backpack and any compliant wallet), in plain JavaScript. The app only reads the public key: it never asks
+  for a signature or a transaction. The app never writes a connected address to the URL, its database or its logs;
+  a pasted address goes to the URL so the page can be shared.
+- **Wallet balances** of any Solana address, matched by mint to the RWA catalog, give the wallet's RWA exposure and,
+  for each position, its share of the pool liquidity ("Position = 4.7% of pool liquidity").
+
+## Methodology
+
+The [methodology page](https://rwaexplorer.online/about) gives the details; the short version:
+
+- **Value** = Solana supply × a reference price: the coin's CoinGecko price, else the RWA's aggregated tokenized
+  price, else the onchain DEX price when the token holds at least $5k of liquidity. The value is capped at the coin's
+  global market cap (5% tolerance), because the Solana supply can include pre-minted or bridge inventory. Without a
+  market cap to check against, the value is **unverified** and left out of every total.
+- **Liquidity** = total reserve in US dollars of the token's Solana DEX pools.
+- **Liquidity class**, evaluated in this order: *No data* (no DEX pool); *Illiquid* (less than $1k traded in 24 h,
+  or less than $5k of liquidity); *Tradable* (at least $50k of liquidity and at least 2% of the verified value);
+  otherwise *Thin*.
+- **Depth ±2%** = dollars needed to move the price 2% up or down, summed over the token's pools; stale or anomalous
+  pools are shown but left out.
+- **Deviation vs median**: each version's price against the median price of the asset's Solana versions. A version is
+  flagged as an anomaly when its DEX price is more than 20% away from its reference price.
+- **No extrapolation**: charts use stored snapshots as they are, and a missing point is a gap, never a zero.
+
+## Limitations
+
+- **Onchain DEX liquidity only.** Issuer mint and redemption, centralized exchanges and other chains are not counted:
+  "Illiquid" means hard to sell on a Solana DEX, not impossible to redeem.
+- **Values are left out rather than guessed.** Many tokens have no verified value (no global market cap to check
+  the supply against, or no price the app trusts); they are listed but excluded from the totals.
+- **Versions are compared as quoted.** Some versions of an asset use a different unit (gold per gram instead of per
+  ounce), so their deviation vs median shows the unit, not a mispricing.
+- **History starts with the app.** Snapshots are taken hourly by the live instance since 3 Dec 2026; there is no
+  backfill. The shipped database holds the first days.
+- **The liquidity thresholds are a judgment call**, calibrated on this data and applied the same way to every
+  token.
+- Informational only, not financial advice.
 
 ## Refresh the data (optional)
 
