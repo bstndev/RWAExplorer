@@ -32,7 +32,7 @@
                 string liquidity = DisplayFormat.Usd(row.UsableLiquidityUsd);
                 string volume = DisplayFormat.Usd(row.Volume24hUsd);
 <tr>
-<td class="cell-token"><a class="cell-link" href="@Links.Token(row.Mint)">@CatalogFormat.Symbol(row.Symbol, row.RwaSymbol.ToUpperInvariant())</a>@if (!string.IsNullOrWhiteSpace(row.Name)) {<span class="cell-inline"> · @row.Name</span>}</td>
+<td class="cell-token"><a class="cell-link" href="@Links.Token(row.Mint)">@CatalogFormat.Symbol(row.Symbol, row.RwaSymbol.ToUpperInvariant())</a>@if (!string.IsNullOrWhiteSpace(row.Name)) {<span class="cell-inline">&nbsp;· @row.Name</span>}</td>
 <td><a class="link-quiet" href="@Links.Rwa(row.RwaId)">@row.RwaName</a></td>
 @if (Model.ShowIssuer) { if (issuerKey == MarketAggregator.UnknownKey) {<td><span class="na">Unknown</span></td>} else {<td><a class="link-quiet" href="@Links.Issuer(issuerKey)">@CatalogPresenter.IssuerLabel(issuerKey, row.IssuerName)</a></td>} }
 <td><a class="link-quiet" href="@Links.Tokens("type", row.AssetType ?? MarketAggregator.UnknownKey)">@DisplayFormat.AssetType(row.AssetType)</a></td>

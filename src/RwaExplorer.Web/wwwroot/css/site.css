@@ -1189,6 +1189,13 @@ a.kpi__sub {
 
 .multi__button::-webkit-details-marker { display: none; }
 
+.multi__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .multi__button::after {
   content: "▾";
   color: var(--color-text-muted);
@@ -2149,8 +2156,70 @@ td.cell-inline {
 /* Phones: tables become cards (label on the left, value on the right). table.js copies each column
    header into data-label; a table with the data--keep class stays a table (few narrow columns). */
 @media (max-width: 719px) {
+  /* Top bar on two rows, brand then the whole navigation, scrolled away with the page to keep the screen. */
+  .topbar {
+    position: static;
+  }
+
   .topbar__inner {
-    gap: var(--space-4);
+    flex-wrap: wrap;
+    gap: 0;
+    min-height: 0;
+  }
+
+  .brand {
+    padding: var(--space-4) 0 var(--space-2);
+  }
+
+  .nav {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    min-height: 40px;
+  }
+
+  .nav a {
+    padding: 0 var(--space-3);
+  }
+
+  /* Smallest phones: tighter links, so the six entries still fit without scrolling. */
+  @media (max-width: 359px) {
+    .nav a {
+      padding: 0 var(--space-2);
+      font-size: var(--text-sm);
+    }
+  }
+
+  /* KPI tiles two by two; a lone last tile takes the whole row. */
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .kpis > .kpi:last-child:nth-child(odd),
+  #wallet-kpis > .kpi--wide {
+    grid-column: 1 / -1;
+  }
+
+  .kpi {
+    padding: var(--space-4);
+  }
+
+  /* Totals band two by two, same rule for a lone last cell. */
+  .totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .totals > .total:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .total {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  /* Pager: page size on its own line, then previous, page, next. */
+  .pager__size {
+    flex: 1 1 100%;
   }
 
   .section__head,
@@ -2159,9 +2228,18 @@ td.cell-inline {
     padding-right: var(--space-4);
   }
 
-  .filters > .field,
+  /* Drop-downs two by two; search and class pills on a full line. */
+  .filters > .field {
+    flex: 1 1 9rem;
+  }
+
+  .filters > .field--grow,
   .filters > .seg-filter {
     flex: 1 1 100%;
+  }
+
+  .multi {
+    min-width: 0;
   }
 
   .grid-footer {
@@ -2236,6 +2314,30 @@ td.cell-inline {
     border-style: dashed;
   }
 
+  /* Stale or anomalous row: the marker goes on the card edge, not over the first line. */
+  .data:not(.data--keep) .is-stale > :first-child,
+  .data:not(.data--keep) .is-anomaly > :first-child {
+    box-shadow: none;
+  }
+
+  .data:not(.data--keep) .is-stale {
+    border-left: var(--border-width-marker) solid var(--color-stale);
+  }
+
+  .data:not(.data--keep) .is-anomaly {
+    border-left: var(--border-width-marker) solid var(--color-negative);
+  }
+
+  /* One card holds one row: a bar against the column maximum has nothing to compare with. */
+  .data:not(.data--keep) .bar {
+    display: none;
+  }
+
+  .data:not(.data--keep) .bar-cell {
+    min-width: 0;
+    padding: 0;
+  }
+
   .data:not(.data--keep) .table-empty td::before {
     content: none;
   }
@@ -2249,7 +2351,8 @@ td.cell-inline {
   }
 
   .class-legend li {
-    grid-template-columns: 6rem 3rem;
+    grid-template-columns: 6rem 3rem minmax(0, 1fr);
+    row-gap: var(--space-2);
   }
 
   .class-legend__text {
