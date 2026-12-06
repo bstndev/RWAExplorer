@@ -1375,6 +1375,15 @@ a.kpi__sub {
   color: var(--color-text-muted);
 }
 
+/* Error page: the other sections, as a way out besides the dashboard. */
+.state-panel__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+
 /* Banner: status of the whole page (loading, warning). */
 .banner {
   display: flex;

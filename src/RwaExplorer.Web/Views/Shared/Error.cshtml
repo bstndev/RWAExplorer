@@ -1,17 +1,35 @@
 @model ErrorViewModel
+@using RwaExplorer.Web.Navigation
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = Model.Title;
+}
+@section Head {
+    <meta name="robots" content="noindex" />
 }
 
 <header class="page-header">
-    <h1 class="page-title">Something went wrong</h1>
+    <h1 class="page-title">@Model.Title</h1>
 </header>
 
-<section class="state-panel state-panel--error" role="alert">
-    <p class="state-panel__text">An error occurred while processing your request. Please try again in a moment.</p>
+<section class="state-panel@(Model.StatusCode >= 500 ? " state-panel--error" : "")" role="@(Model.StatusCode >= 500 ? "alert" : "status")">
+    <p class="state-panel__code">Error @Model.StatusCode</p>
+    <p class="state-panel__text">@Model.Message</p>
     @if (Model.ShowRequestId)
     {
         <p class="state-panel__code">Request ID: @Model.RequestId</p>
     }
     <a class="btn btn--primary" href="/">Back to the dashboard</a>
+    @if (Model.IsNotFound)
+    {
+        @* A way out to every section, not only to the dashboard. *@
+        <nav class="state-panel__links" aria-label="Sections of the site">
+            @foreach (NavItem item in SiteNav.Items)
+            {
+                if (item.Href != "/")
+                {
+                    <a href="@item.Href">@item.Label</a>
+                }
+            }
+        </nav>
+    }
 </section>

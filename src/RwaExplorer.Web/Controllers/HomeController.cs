@@ -36,9 +36,22 @@ public class HomeController : Controller
         return View(model);
     }
 
+    /// <summary>
+    /// Error page, reached by re-execution: "/error/500" after an unhandled exception, "/error/{code}" for an HTTP
+    /// error without a body (unknown address, etc.). Any method is accepted, so a failed POST also gets the page.
+    /// </summary>
+    [Route("/error/{statusCode:int}")]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
+    public IActionResult Error(int statusCode)
     {
-        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+        string? requestId = Activity.Current?.Id;
+        if (requestId == null)
+        {
+            requestId = HttpContext.TraceIdentifier;
+        }
+
+        ErrorViewModel model = ErrorViewModel.ForStatus(statusCode, requestId);
+        Response.StatusCode = model.StatusCode;
+        return View(model);
     }
 }

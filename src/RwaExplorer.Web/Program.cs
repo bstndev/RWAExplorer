@@ -63,9 +63,15 @@ app.Logger.LogInformation("CoinGecko plan: {Plan}, throttle: {Rpm} req/min", coi
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
+    app.UseExceptionHandler("/error/500");
     app.UseHsts();
 }
+
+// HTTP errors without a body (unknown address, etc.) show the site's error page, with the original status code.
+// The JSON API keeps its own responses.
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/api"),
+    branch => branch.UseStatusCodePagesWithReExecute("/error/{0}"));
 
 app.UseHttpsRedirection();
 app.UseResponseCompression();
