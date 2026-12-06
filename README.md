@@ -2,7 +2,7 @@
 
 > See what tokenized real-world assets on Solana are really worth — and how much of it you can actually trade.
 
-**Live app: https://rwaexplorer.online** · Built for the **Long Tail** hackathon (CoinGecko API × Superteam),
+**Live app: https://rwaexplorer.online** · **Demo video (2 min): https://youtu.be/X8Y59OWEYHc** · Built for the **Long Tail** hackathon (CoinGecko API × Superteam),
 Analytics track.
 
 Tokenized stocks, ETFs and gold are now issued on Solana by several issuers at once, and the headline figure is
