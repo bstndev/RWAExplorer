@@ -35,6 +35,12 @@ public static class Links
         return "https://solscan.io/token/" + Uri.EscapeDataString(mint);
     }
 
+    /// <summary>Jupiter swap page buying the token with SOL (wrapped SOL mint).</summary>
+    public static string Jupiter(string mint)
+    {
+        return "https://jup.ag/swap?buy=" + Uri.EscapeDataString(mint) + "&sell=So11111111111111111111111111111111111111112";
+    }
+
     /// <summary>The token's CoinGecko page when it has a coin id, otherwise its GeckoTerminal page (onchain data).</summary>
     public static string CoinGecko(string? coinId, string mint)
     {

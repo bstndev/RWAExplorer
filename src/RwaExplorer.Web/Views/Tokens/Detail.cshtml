@@ -107,7 +107,13 @@ else
                 {
                     <div class="id-row">
                         <dt>Liquidity class</dt>
-                        <dd><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(s)" /></dd>
+                        <dd class="link-list">
+                            <partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(s)" />
+                            @if (LiquidityText.ShowTradeLink(s.LiquidityClass))
+                            {
+                                <a class="ext-link" href="@Links.Jupiter(token.Address)" target="_blank" rel="noopener">Trade on Jupiter<span aria-hidden="true">↗</span></a>
+                            }
+                        </dd>
                     </div>
                 }
                 <div class="id-row">

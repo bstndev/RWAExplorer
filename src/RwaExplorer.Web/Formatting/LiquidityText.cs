@@ -60,6 +60,12 @@ public static class LiquidityText
         }
     }
 
+    /// <summary>Whether the token page offers a Jupiter swap link: not when no DEX pool is known, as there is no route to take.</summary>
+    public static bool ShowTradeLink(LiquidityClass liquidityClass)
+    {
+        return liquidityClass != LiquidityClass.NoData;
+    }
+
     /// <summary>Why one token got its class, as a sentence.</summary>
     public static string Describe(LiquidityReason reason)
     {

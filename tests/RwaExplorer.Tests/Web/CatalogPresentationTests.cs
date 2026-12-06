@@ -75,6 +75,16 @@ public class CatalogFormatTests
         Assert.Equal("/tokens?issuer=a%20b", Links.Tokens("issuer", "a b"));
         Assert.Equal("https://www.coingecko.com/en/coins/nvidia-xstock", Links.CoinGecko("nvidia-xstock", "Mint"));
         Assert.Equal("https://www.geckoterminal.com/solana/tokens/Mint", Links.CoinGecko(null, "Mint"));
+        Assert.Equal("https://jup.ag/swap?buy=Mint&sell=So11111111111111111111111111111111111111112", Links.Jupiter("Mint"));
+    }
+
+    [Fact]
+    public void Trade_link_is_hidden_when_no_pool_is_known()
+    {
+        Assert.True(LiquidityText.ShowTradeLink(LiquidityClass.Tradable));
+        Assert.True(LiquidityText.ShowTradeLink(LiquidityClass.Thin));
+        Assert.True(LiquidityText.ShowTradeLink(LiquidityClass.Illiquid));
+        Assert.False(LiquidityText.ShowTradeLink(LiquidityClass.NoData));
     }
 
     [Fact]
