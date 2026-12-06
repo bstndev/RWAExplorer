@@ -22,6 +22,8 @@ builder.Services.AddMemoryCache();
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddRwaExplorerInfrastructure(builder.Configuration);
+// Per-IP limit on the wallet API, which spends CoinGecko calls (see WalletRateLimit).
+builder.Services.AddRateLimiter(WalletRateLimit.Configure);
 
 // Wallet page: public sample wallets for the "Try with a sample wallet" button (none by default).
 builder.Services.Configure<RwaExplorer.Web.Models.WalletOptions>(
@@ -76,6 +78,7 @@ app.UseWhen(
 app.UseHttpsRedirection();
 app.UseResponseCompression();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapStaticAssets();

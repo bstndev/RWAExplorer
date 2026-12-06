@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Polly;
 using RwaExplorer.Core.Wallet;
 using RwaExplorer.Infrastructure.CoinGecko;
@@ -10,10 +11,11 @@ namespace RwaExplorer.Web.Controllers.Api;
 
 /// <summary>
 /// RWA exposure of a Solana wallet. Responses are never cached by browsers or proxies (Cache-Control: no-store),
-/// and the address is never logged.
+/// and the address is never logged. Rate limited per client IP (<see cref="WalletRateLimit"/>): 429 rate_limited.
 /// </summary>
 [ApiController]
 [Route("api/wallet")]
+[EnableRateLimiting(WalletRateLimit.PolicyName)]
 public sealed class WalletApiController : ControllerBase
 {
     /// <summary>camelCase, enums as names (e.g. "Tradable"), like the other JSON endpoints.</summary>

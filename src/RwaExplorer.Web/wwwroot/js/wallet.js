@@ -213,7 +213,13 @@
         [link('/rwas', 'Browse RWAs', 'btn'), link('/tokens', 'Browse tokens', 'btn')]);
       return;
     }
-    if (status === 0 || status === 502 || status === 504 || code === 'upstream_error') {
+    if (status === 429 || code === 'rate_limited') {
+      showStatus('warning', 'Too many lookups',
+        'This server allows a few wallet lookups per minute from the same connection. Please wait a minute and try again.',
+        [retryButton()]);
+      return;
+    }
+    if (status === 0 || status === 502|| status === 504 || code === 'upstream_error') {
       showStatus('error', 'The market data provider did not answer',
         'The wallet balances could not be read right now. Please try again in a moment.', [retryButton()]);
       return;
