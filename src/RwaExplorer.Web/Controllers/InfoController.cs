@@ -7,7 +7,7 @@ using RwaExplorer.Web.Models;
 
 namespace RwaExplorer.Web.Controllers;
 
-/// <summary>Methodology and legal notice.</summary>
+/// <summary>Introduction, methodology and legal notice.</summary>
 public sealed class InfoController : Controller
 {
     private readonly CatalogReader _reader;
@@ -19,6 +19,13 @@ public sealed class InfoController : Controller
         _reader = reader;
         _depthOptions = depthOptions;
         _configuration = configuration;
+    }
+
+    /// <summary>Introduction for first-time visitors: what the site shows, the demo video and the project links.</summary>
+    [HttpGet("/intro")]
+    public IActionResult Intro()
+    {
+        return View();
     }
 
     /// <summary>Methodology: every number on this page comes from the code or the database, none is written by hand.</summary>

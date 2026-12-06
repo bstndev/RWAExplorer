@@ -2086,6 +2086,125 @@ td.cell-inline {
 }
 
 /* ==========================================================================
+   14b. Intro page (/intro): project links, summary, demo video
+   ========================================================================== */
+
+/* Summary on the left, the larger video on the right; one column on narrow screens. */
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.intro > .section {
+  margin-bottom: 0;
+}
+
+@media (min-width: 960px) {
+  .intro {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+/* Demo video: a local thumbnail until clicked, then the YouTube player in the same 16:9 box. */
+.video,
+.video__frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: var(--border-width) solid var(--color-rule);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-surface-alt);
+}
+
+.video img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Right of the thumbnail's headline, where the picture is empty. */
+.video__play {
+  position: absolute;
+  top: 52%;
+  left: 82%;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: var(--shadow-popover);
+}
+
+.video__play::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -12px 0 0 -7px;
+  border-style: solid;
+  border-width: 12px 0 12px 20px;
+  border-color: transparent transparent transparent var(--color-on-accent);
+}
+
+.video:hover .video__play,
+.video:focus-visible .video__play {
+  background: var(--color-accent-strong);
+}
+
+/* Project links, right of the title: the app, X, GitHub, each with its icon. */
+.intro-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: start;
+  gap: var(--space-2);
+}
+
+@media (min-width: 720px) {
+  .page-header > .intro-links {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.intro-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.intro-link:hover {
+  border-color: var(--color-text-secondary);
+  background: var(--color-surface-alt);
+  text-decoration: none;
+}
+
+.intro-link img,
+.intro-link svg {
+  flex: none;
+  border-radius: 4px;
+}
+
+.intro-link--primary {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* ==========================================================================
    15. Responsive
    ========================================================================== */
 
