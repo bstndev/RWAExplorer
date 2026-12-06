@@ -5,7 +5,8 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Restore first, from the project files only: this layer is reused until a package changes.
-COPY global.json Directory.Build.props Directory.Packages.props ./
+# .editorconfig carries the analyzer settings (generated EF migrations are excluded): without it the build fails.
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/RwaExplorer.Core/RwaExplorer.Core.csproj src/RwaExplorer.Core/
 COPY src/RwaExplorer.Infrastructure/RwaExplorer.Infrastructure.csproj src/RwaExplorer.Infrastructure/
 COPY src/RwaExplorer.Web/RwaExplorer.Web.csproj src/RwaExplorer.Web/

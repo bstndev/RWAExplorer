@@ -15,17 +15,36 @@ Built for the **Long Tail** hackathon (CoinGecko API × Superteam), Analytics tr
 
 ## Run locally
 
+**The app ships with a pre-filled database** (`src/RwaExplorer.Web/seed/rwaexplorer.seed.db`): real CoinGecko data
+collected by the live instance, with its date shown as "Data as of …". No API key is needed to explore it.
+
+### With Docker
+
+Requirements: [Docker](https://docs.docker.com/get-docker/) with Compose.
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:8080 (port taken? change `127.0.0.1:8080:8080` in `docker-compose.yml`, e.g. to
+`127.0.0.1:18080:8080`). The database lives in the `rwaexplorer-data` volume: on first start the shipped
+file is copied there, and it survives container rebuilds. `docker compose down -v` deletes it, so the next start
+begins again from the shipped data.
+
+To use your own CoinGecko key, copy [`.env.example`](.env.example) to `.env` next to `docker-compose.yml` and fill
+it in; Compose reads it on the next `docker compose up`. A one-off refresh runs in a throwaway container on the same
+volume: `docker compose run --rm web sync all`.
+
+### With the .NET SDK
+
 Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download) (or newer).
 
 ```bash
 dotnet run --project src/RwaExplorer.Web --urls http://localhost:5080
 ```
 
-Then open http://localhost:5080.
-
-**The app ships with a pre-filled database** (`src/RwaExplorer.Web/seed/rwaexplorer.seed.db`): real CoinGecko data
-collected by the live instance, with its date shown as "Data as of …". On first start it is copied to
-`src/RwaExplorer.Web/data/` (the shipped file is never modified). No API key is needed to explore it.
+Then open http://localhost:5080. On first start the shipped database is copied to `src/RwaExplorer.Web/data/`
+(the shipped file is never modified).
 
 ## Refresh the data (optional)
 
@@ -77,7 +96,7 @@ $env:RWAEXPLORER_SERVER = "root@your-server"
 ```
 
 Secrets live in `/etc/rwaexplorer/rwaexplorer.env` on the server (API key, plan, `Sync__Enabled=true`, admin token).
-A `Dockerfile` and `docker-compose.yml` are also provided for a container setup.
+A container setup is also provided: see [Run locally > With Docker](#with-docker).
 
 ## Tests
 
