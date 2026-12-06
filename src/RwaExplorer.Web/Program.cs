@@ -18,6 +18,8 @@ builder.Configuration.ApplyCoinGeckoEnvironmentAliases();
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddMemoryCache();
+// Compress dynamic HTML / JSON (static assets are already precompressed by MapStaticAssets).
+builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddRwaExplorerInfrastructure(builder.Configuration);
 
@@ -66,6 +68,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseResponseCompression();
 app.UseRouting();
 app.UseAuthorization();
 

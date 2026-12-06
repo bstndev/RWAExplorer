@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.EntityFrameworkCore;
 using RwaExplorer.Core.Analytics;
 using RwaExplorer.Core.Domain;
@@ -7,17 +8,36 @@ namespace RwaExplorer.Infrastructure.Persistence;
 /// <summary>Reads what the list and detail pages (tokens, RWAs, issuers) show. Database only, never the API.</summary>
 public sealed class CatalogReader
 {
-    private readonly AppDbContext _db;
+    private const string RowsCacheKey = "token-state-rows";
+    private static readonly TimeSpan RowsCacheDuration = TimeSpan.FromSeconds(60);
 
-    public CatalogReader(AppDbContext db)
+    private readonly AppDbContext _db;
+    private readonly IMemoryCache? _cache;
+
+    /// <param name="cache">Optional. When given, the latest rows are kept for 60 s (data only changes at each sync).</param>
+    public CatalogReader(AppDbContext db, IMemoryCache? cache = null)
     {
         _db = db;
+        _cache = cache;
     }
 
     /// <summary>The latest snapshot of every Solana token that has one, with its token, RWA and issuer.</summary>
     public async Task<IReadOnlyList<TokenStateRow>> LatestRowsAsync(CancellationToken ct = default)
     {
-        return await TokenStateQuery.ReadAsync(_db, null, null, ct).ConfigureAwait(false);
+        if (_cache == null)
+        {
+            return await TokenStateQuery.ReadAsync(_db, null, null, ct).ConfigureAwait(false);
+        }
+
+        IReadOnlyList<TokenStateRow>? rows;
+        if (_cache.TryGetValue(RowsCacheKey, out rows) && rows != null)
+        {
+            return rows;
+        }
+
+        rows = await TokenStateQuery.ReadAsync(_db, null, null, ct).ConfigureAwait(false);
+        _cache.Set(RowsCacheKey, rows, RowsCacheDuration);
+        return rows;
     }
 
     /// <summary>The Solana token with this mint (exact, case-sensitive: base58), with its RWA and issuer; null when unknown.</summary>
