@@ -39,6 +39,7 @@
                             <th scope="col" data-sort="num" class="is-num">Value</th>
                             <th scope="col" data-sort="num" data-sort-default class="is-num">Liquidity</th>
                             <th scope="col" data-sort="num" class="is-num">Liq. / value</th>
+                            <th scope="col" data-sort="num" class="is-num">Vol. 24h</th>
                             <th scope="col" data-sort="num" class="is-num">Tradable</th>
                             <th scope="col">Liquidity classes</th>
                         </tr>
@@ -52,6 +53,7 @@
                             string valueText = DisplayFormat.Usd(value);
                             string liquidityText = DisplayFormat.Usd(liquidity);
                             string ratio = DisplayFormat.Ratio(a.LiquidityRatio);
+                            string volumeText = DisplayFormat.Usd(a.Volume24hUsd);
                             <tr>
                                 <td>
                                     @if (i.IsKnown)
@@ -67,6 +69,7 @@
                                 <td class="@CellCss.Num(valueText)" data-value="@DisplayFormat.Raw(value)">@valueText</td>
                                 <td class="@CellCss.Num(liquidityText)" data-value="@DisplayFormat.Raw(liquidity)">@liquidityText</td>
                                 <td class="@CellCss.Num(ratio)" data-value="@DisplayFormat.Raw(a.LiquidityRatio)">@ratio</td>
+                                <td class="@CellCss.Num(volumeText)" data-value="@DisplayFormat.Raw(a.Volume24hUsd)">@volumeText</td>
                                 <td class="is-num" data-value="@a.TradableCount"><a href="/tokens?issuer=@Uri.EscapeDataString(i.IssuerId)&amp;class=tradable">@DisplayFormat.Count(a.TradableCount)</a></td>
                                 <td><partial name="_ClassBar" model="a" /></td>
                             </tr>

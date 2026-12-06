@@ -115,7 +115,7 @@ public sealed record TokenStateRow
     public TokenMarketRow ToMarketRow()
     {
         return new TokenMarketRow(
-            TokenId, RwaId, AssetType, IssuerId, SolanaValueUsd, ValueStatus, LiquidityUsd, LiquidityClass);
+            TokenId, RwaId, AssetType, IssuerId, SolanaValueUsd, ValueStatus, LiquidityUsd, LiquidityClass, Volume24hUsd);
     }
 }
 

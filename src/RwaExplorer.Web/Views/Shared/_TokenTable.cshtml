@@ -16,6 +16,7 @@
                 <th scope="col" data-sort="num" class="is-num" title="Price change over the last 24 hours">24h</th>
                 <th scope="col" data-sort="num" class="is-num">Value</th>
                 <th scope="col" data-sort="num" data-sort-default class="is-num">Liquidity</th>
+                <th scope="col" data-sort="num" class="is-num">Vol. 24h</th>
                 <th scope="col" data-sort="text">Liquidity class</th>
             </tr>
         </thead>
@@ -29,6 +30,7 @@
                 string change = DisplayFormat.Change(row.PriceChange24hPct);
                 string value = DisplayFormat.Usd(row.TrustedValueUsd);
                 string liquidity = DisplayFormat.Usd(row.UsableLiquidityUsd);
+                string volume = DisplayFormat.Usd(row.Volume24hUsd);
 <tr>
 <td class="cell-token"><a class="cell-link" href="@Links.Token(row.Mint)">@CatalogFormat.Symbol(row.Symbol, row.RwaSymbol.ToUpperInvariant())</a>@if (!string.IsNullOrWhiteSpace(row.Name)) {<span class="cell-inline"> · @row.Name</span>}</td>
 <td><a class="link-quiet" href="@Links.Rwa(row.RwaId)">@row.RwaName</a></td>
@@ -38,6 +40,7 @@
 <td class="@CellCss.Num(change, CatalogFormat.DeltaClass(row.PriceChange24hPct))" data-value="@DisplayFormat.Raw(row.PriceChange24hPct)">@change</td>
 @if (unverified) {<td class="is-num na" data-value="" title="No global market cap to check this value: left out of totals">unverified</td>} else {<td class="@CellCss.Num(value)" data-value="@DisplayFormat.Raw(row.TrustedValueUsd)">@value</td>}
 <td class="@CellCss.Num(liquidity)" data-value="@DisplayFormat.Raw(row.UsableLiquidityUsd)">@liquidity</td>
+<td class="@CellCss.Num(volume)" data-value="@DisplayFormat.Raw(row.Volume24hUsd)">@volume</td>
 <td data-value="@(row.LiquidityClass == LiquidityClass.NoData ? 4 : (int)row.LiquidityClass)"><partial name="_LiquidityBadge" model="@CatalogPresenter.Badge(row)" /></td>
 </tr>
             }

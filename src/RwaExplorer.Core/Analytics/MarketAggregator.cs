@@ -15,13 +15,15 @@ public readonly record struct TokenMarketRow(
     double? SolanaValueUsd,
     ValueStatus ValueStatus,
     double? LiquidityUsd,
-    LiquidityClass LiquidityClass);
+    LiquidityClass LiquidityClass,
+    double? Volume24hUsd = null);
 
 /// <summary>Totals of a group of tokens (everything, one asset type, one issuer or one RWA).</summary>
 /// <param name="Key">Group id (asset type, issuer id or RWA id); <see cref="MarketAggregator.UnknownKey"/> when missing.</param>
 /// <param name="ValueUsd">Sum of the verified values (status Ok or Capped): the only values that enter totals.</param>
 /// <param name="LiquidityUsd">Sum of the DEX liquidity of every token of the group.</param>
 /// <param name="VerifiedLiquidityUsd">DEX liquidity of the tokens whose value is verified: the numerator of the ratio.</param>
+/// <param name="Volume24hUsd">Sum of the 24 h DEX volume of the group; null when no token has a known volume.</param>
 /// <param name="TokensWithoutTrustedValue">Tokens left out of <paramref name="ValueUsd"/> (value unverified or unknown).</param>
 public sealed record MarketAggregate(
     string Key,
@@ -35,7 +37,8 @@ public sealed record MarketAggregate(
     int TradableCount,
     int ThinCount,
     int IlliquidCount,
-    int NoLiquidityDataCount)
+    int NoLiquidityDataCount,
+    double? Volume24hUsd = null)
 {
     /// <summary>
     /// Verified DEX liquidity / verified value. Null when there is no verified value.
@@ -118,6 +121,8 @@ public static class MarketAggregator
         int thin = 0;
         int illiquid = 0;
         int noData = 0;
+        double volume = 0;
+        bool hasVolume = false;
 
         foreach (TokenMarketRow row in rows)
         {
@@ -148,6 +153,13 @@ public static class MarketAggregator
                 }
             }
 
+            double? tokenVolume = NonNegative(row.Volume24hUsd);
+            if (tokenVolume != null)
+            {
+                volume += tokenVolume.Value;
+                hasVolume = true;
+            }
+
             if (row.LiquidityClass == LiquidityClass.Tradable)
             {
                 tradable++;
@@ -168,7 +180,7 @@ public static class MarketAggregator
 
         return new MarketAggregate(
             key, tokens, rwas.Count, issuers.Count, value, liquidity, verifiedLiquidity, withoutValue,
-            tradable, thin, illiquid, noData);
+            tradable, thin, illiquid, noData, hasVolume ? volume : null);
     }
 
     /// <summary>The value when it counts in totals (status Ok or Capped) and is a usable number, otherwise null.</summary>

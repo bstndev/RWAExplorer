@@ -35,6 +35,7 @@ else
         new KpiTileModel("Value on Solana", DisplayFormat.Usd(CatalogFormat.VerifiedValue(a)),
             a.TokensWithoutTrustedValue > 0 ? DisplayFormat.Count(a.TokensWithoutTrustedValue) + " version(s) without a verified value left out" : "All versions verified", "/about#value"),
         new KpiTileModel("DEX liquidity", DisplayFormat.Usd(CatalogFormat.KnownLiquidity(a)), "Liquidity / value: " + DisplayFormat.Ratio(a.LiquidityRatio)),
+        new KpiTileModel("Volume 24h", DisplayFormat.Usd(a.Volume24hUsd), "Traded on Solana DEX pools over the last 24 hours"),
         new KpiTileModel("Versions", DisplayFormat.Count(a.TokenCount), "See it in matrix", null, null, Links.MatrixRow(rwa.Id)),
         new KpiTileModel("Median price", CatalogFormat.Price(Model.Comparison.MedianPriceUsd), "24h: " + DisplayFormat.Change(Model.Change24hPct), null, CatalogFormat.DeltaClass(Model.Change24hPct)),
     };

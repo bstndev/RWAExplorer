@@ -46,6 +46,7 @@
                             <th scope="col" data-sort="num" class="is-num">Value</th>
                             <th scope="col" data-sort="num" data-sort-default class="is-num">Liquidity</th>
                             <th scope="col" data-sort="num" class="is-num">Liq. / value</th>
+                            <th scope="col" data-sort="num" class="is-num">Vol. 24h</th>
                             <th scope="col" data-sort="text">Best class</th>
                         </tr>
                     </thead>
@@ -57,6 +58,7 @@
                             double? liquidity = CatalogFormat.KnownLiquidity(a);
                             string valueText = DisplayFormat.Usd(value);
                             string liquidityText = DisplayFormat.Usd(liquidity);
+                            string volumeText = DisplayFormat.Usd(a.Volume24hUsd);
                             string ratio = DisplayFormat.Ratio(a.LiquidityRatio);
 <tr>
 <td class="cell-inline"><a class="cell-link" href="@Links.Rwa(r.RwaId)">@r.Name</a> <span class="muted">· @r.Symbol.ToUpperInvariant()</span></td>
@@ -65,6 +67,7 @@
 <td class="@CellCss.Num(valueText)" data-value="@DisplayFormat.Raw(value)">@valueText</td>
 <td class="@CellCss.Num(liquidityText)" data-value="@DisplayFormat.Raw(liquidity)">@liquidityText</td>
 <td class="@CellCss.Num(ratio)" data-value="@DisplayFormat.Raw(a.LiquidityRatio)">@ratio</td>
+<td class="@CellCss.Num(volumeText)" data-value="@DisplayFormat.Raw(a.Volume24hUsd)">@volumeText</td>
 <td data-value="@(r.BestClass == LiquidityClass.NoData ? 4 : (int)r.BestClass)"><partial name="_LiquidityBadge" model="@(new LiquidityBadgeModel(r.BestClass))" /></td>
 </tr>
                         }

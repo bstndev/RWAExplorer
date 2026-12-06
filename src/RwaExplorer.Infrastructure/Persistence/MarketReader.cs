@@ -31,12 +31,13 @@ public sealed class MarketReader
                 s.ValueStatus,
                 s.LiquidityUsd,
                 s.LiquidityClass,
+                s.Volume24hUsd,
             })
             .ToListAsync(ct).ConfigureAwait(false);
 
         return rows
             .Select(r => new TokenMarketRow(
-                r.TokenId, r.RwaId, r.AssetType, r.IssuerId, r.SolanaValueUsd, r.ValueStatus, r.LiquidityUsd, r.LiquidityClass))
+                r.TokenId, r.RwaId, r.AssetType, r.IssuerId, r.SolanaValueUsd, r.ValueStatus, r.LiquidityUsd, r.LiquidityClass, r.Volume24hUsd))
             .ToList();
     }
 
