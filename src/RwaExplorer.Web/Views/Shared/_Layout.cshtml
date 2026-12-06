@@ -1,6 +1,24 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     // Long lists (ViewData["Wide"] = true) use a wider page: every band of the page keeps the same edges.
     string shell = ViewData["Wide"] != null ? "shell shell--wide" : "shell";
+
+    // Link previews (X, Discord, LinkedIn…) need absolute URLs. The domain comes from "Site:Domain",
+    // else the request host (local runs).
+    string pageTitle = ViewData["Title"] + " — RWAExplorer";
+    string description = "What tokenized real-world assets on Solana are worth, and how much of it you can actually trade.";
+    string? domain = Configuration["Site:Domain"];
+    string siteUrl;
+    if (string.IsNullOrWhiteSpace(domain))
+    {
+        siteUrl = Context.Request.Scheme + "://" + Context.Request.Host.Value;
+    }
+    else
+    {
+        siteUrl = "https://" + domain.Trim();
+    }
+    string pageUrl = siteUrl + Context.Request.PathBase + Context.Request.Path;
+    string imageUrl = siteUrl + "/og-image.png";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -15,7 +33,21 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#3a47a6" />
-    <title>@ViewData["Title"] — RWAExplorer</title>
+    <title>@pageTitle</title>
+    <meta name="description" content="@description" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="RWAExplorer" />
+    <meta property="og:title" content="@pageTitle" />
+    <meta property="og:description" content="@description" />
+    <meta property="og:url" content="@pageUrl" />
+    <meta property="og:image" content="@imageUrl" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="RWAExplorer: tokenized value versus DEX liquidity of real-world assets on Solana" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@pageTitle" />
+    <meta name="twitter:description" content="@description" />
+    <meta name="twitter:image" content="@imageUrl" />
     <link rel="stylesheet" href="~/css/design-tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Head", required: false)
